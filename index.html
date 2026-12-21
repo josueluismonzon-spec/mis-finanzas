@@ -753,7 +753,7 @@ function gateRender(){
   let h;
   if (st === 'checking') h = logo + '<h1>Mis Finanzas</h1><p>Verificando tu acceso…</p>';
   else if (st === 'login') h = logo + '<h1>Mis Finanzas</h1><p>Entra con la cuenta de Google que usaste en tu compra.</p><button class="btn gbtn" data-a="login">' + GLOGO + ' Entrar con Google</button>' + buy;
-  else if (st === 'nolic') h = logo + '<h1>Esta cuenta no tiene acceso</h1><p><b>' + esc(u && u.email || '') + '</b> no está en la lista de compradores. Si ya pagaste, escríbenos y te activamos: <b>+502 5450092</b> · josueluismonzon@gmail.com</p>' + buy + out;
+  else if (st === 'nolic') h = logo + '<h1>Esta cuenta no tiene acceso</h1><p><b>' + esc(u && u.email || '') + '</b> no está en la lista de compradores. Si ya pagaste, escríbenos y te activamos: <b>+502 5450 0392</b> · josueluismonzon@gmail.com</p>' + buy + out;
   else h = logo + '<h1>Sin conexión</h1><p>No pudimos verificar tu acceso. Revisa tu internet e intenta de nuevo.</p><button class="btn" data-a="retry">Reintentar</button>' + out;
   g.innerHTML = h;
 }
