@@ -115,6 +115,15 @@ nav.tabs button.on .t{filter:none;opacity:1}
 .cardviz .lbl{font-size:13px;opacity:.8;font-weight:600}.cardviz .big{font-size:34px;font-weight:800;margin:2px 0 10px}
 .cardviz .bar{background:rgba(0,0,0,.3)}.cardviz .bar>i{background:linear-gradient(90deg,#93c5fd,#fff)}.cardviz .bar.red>i{background:linear-gradient(90deg,#fda4af,#fb7185)}
 .cardviz .between{font-size:13px;margin-top:8px;opacity:.9}
+.gbtn{background:#fff;color:#1f1f1f;display:flex;align-items:center;justify-content:center;gap:10px}
+.loan .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.loan .nums div{background:var(--card2);border-radius:12px;padding:10px 12px}
+.loan .nums span{display:block;font-size:12px;color:var(--muted)}
+.loan .nums b{font-size:16px}
+.calc{background:var(--card2);border-radius:14px;padding:12px 14px;margin-top:10px}
+.calc .big2{font-size:26px;font-weight:800;color:var(--green)}
+.calc .r{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tag{display:inline-block;font-size:11px;background:#1e3a8a;color:#bfdbfe;border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px;font-weight:600}
@@ -152,18 +161,19 @@ nav.tabs button.on .t{filter:none;opacity:1}
   <button data-tab="home"><span class="t">🏠</span>Inicio</button>
   <button data-tab="moves"><span class="t">🧾</span>Historial</button>
   <button data-tab="plan"><span class="t">✅</span>Plan</button>
-  <button data-tab="card"><span class="t">💳</span>Tarjeta</button>
+  <button data-tab="card"><span class="t">💳</span>Deudas</button>
   <button data-tab="save"><span class="t">🐷</span>Ahorro</button>
   <button data-tab="stats"><span class="t">📊</span>Análisis</button>
 </nav>
 
 <div id="modal"></div>
 
+<script src="firebase-config.js"></script>
 <script>
 /* ============ Datos ============ */
 const KEY = 'finanzas-v1';
 const CATS = {
-  expense: [['🍔','Comida'],['🚌','Transporte'],['🏠','Casa / Renta'],['💡','Servicios'],['💊','Salud'],['📚','Educación'],['🎉','Ocio'],['🛍️','Ropa / Compras'],['💳','Deudas'],['📦','Otros']],
+  expense: [['🍔','Comida'],['🚌','Transporte'],['🏠','Casa / Renta'],['💡','Servicios'],['💊','Salud'],['📚','Educación'],['🎉','Ocio'],['🛍️','Ropa / Compras'],['🤝','Préstamo'],['💳','Deudas'],['📦','Otros']],
   income:  [['💼','Salario'],['🏪','Negocio'],['✨','Extra'],['🎁','Regalo'],['💰','Otros']],
   saving:  [['🐷','Ahorro'],['🎯','Meta especial'],['🛟','Emergencias']],
   cardpay: [['💳','Pago de tarjeta']]
@@ -171,12 +181,21 @@ const CATS = {
 const ALLCATS = {}; Object.values(CATS).flat().forEach(([e,n]) => ALLCATS[n] = e);
 const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
+function norm(d){
+  const st = { currency:'Q', goal:0, name:'', cardLimit:0, ...(d.settings||{}) };
+  if (!st.currency || st.currency === '$') st.currency = 'Q';
+  return { settings: st, tx: Array.isArray(d.tx) ? d.tx : [], plan: Array.isArray(d.plan) ? d.plan : [], loans: Array.isArray(d.loans) ? d.loans : [], updated: d.updated || 0 };
+}
 let S = load();
 function load(){
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.tx){ if (!d.settings.currency || d.settings.currency==='$') d.settings.currency='Q'; return d; } } catch(e){}
-  return { settings:{ currency:'Q', goal:0, name:'', cardLimit:0 }, tx:[], plan:[] };
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.tx) return norm(d); } catch(e){}
+  return norm({});
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast('⚠️ No se pudo guardar'); } }
+function save(fromCloud){
+  if (fromCloud !== true) S.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast('⚠️ No se pudo guardar'); }
+  if (fromCloud !== true) schedulePush();
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -214,6 +233,42 @@ function daysLeft(k){
 }
 function fmtDate(d){ const [y,m,dd] = d.split('-').map(Number); return dd+' '+MONTHS[m-1].slice(0,3); }
 
+function fmtDateY(d){ const [y,m,dd] = d.split('-').map(Number); return dd+' '+MONTHS[m-1].slice(0,3)+' '+y; }
+function addMonths(d, n){
+  let [y,m,dd] = d.split('-').map(Number); m += n; while(m>12){m-=12;y++} while(m<1){m+=12;y--}
+  const last = new Date(y, m, 0).getDate(); dd = Math.min(dd, last);
+  return y+'-'+String(m).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+}
+const dateForCur = () => { const d = today(); return mkey(d) === cur ? d : cur + '-01'; };
+
+/* ============ Préstamos ============ */
+function loanPayment(P, rate, n){
+  const r = rate / 1200;
+  const pay = r ? P * r / (1 - Math.pow(1 + r, -n)) : P / n;
+  return Math.round(pay * 100) / 100;
+}
+function loanBalance(P, rate, n, k){
+  if (k >= n) return 0;
+  const r = rate / 1200, pay = loanPayment(P, rate, n);
+  const b = r ? P * Math.pow(1 + r, k) - pay * (Math.pow(1 + r, k) - 1) / r : P - pay * k;
+  return Math.max(0, Math.round(b * 100) / 100);
+}
+function loanInfo(l){
+  const pay = loanPayment(l.principal, l.rate, l.months);
+  const k = Math.min(l.months, S.tx.filter(t => t.loanId === l.id).length);
+  let due = 0; for (let i = 1; i <= l.months; i++) if (addMonths(l.start, i) <= today()) due = i;
+  return { pay, k, total: pay * l.months, interest: pay * l.months - l.principal, balance: loanBalance(l.principal, l.rate, l.months, k),
+           next: k < l.months ? addMonths(l.start, k + 1) : null, overdue: Math.max(0, due - k) };
+}
+function calcBox(P, rate, n){
+  if (!(P > 0 && n >= 1)) return '<p class="hint" style="margin:0">Escribe el monto y el plazo para ver tu cuota.</p>';
+  const pay = loanPayment(P, rate, n), total = pay * n, int = total - P;
+  return `<div class="calc"><div class="muted">Cuota mensual</div><div class="big2">${money(pay)}</div>
+    <div class="r"><span>Total a pagar</span><b>${money(total)}</b></div>
+    <div class="r"><span>Intereses totales</span><b class="exp">${money(int)}</b></div>
+    <div class="r"><span>Costo extra sobre lo prestado</span><b>${Math.round(int / P * 100)}%</b></div></div>`;
+}
+
 /* ============ Motivación ============ */
 const QUOTES = [
   'Cada moneda que ahorras hoy es libertad para mañana.',
@@ -243,12 +298,12 @@ function motivation(){
 
 /* ============ Vistas ============ */
 const $view = document.getElementById('view');
-function render(){
+function render(keep){
   document.getElementById('mlabel').textContent = monthName(cur, false);
   document.getElementById('subtitle').textContent = S.settings.name ? 'Hola, ' + S.settings.name + ' 👋' : 'Tu dinero, tus metas';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $view.innerHTML = ({home:vHome, moves:vMoves, plan:vPlan, card:vCard, save:vSave, stats:vStats})[tab]();
-  window.scrollTo(0,0);
+  $view.innerHTML = ({home:vHome, moves:vMoves, plan:vPlan, card:vDebts, save:vSave, stats:vStats})[tab]();
+  if (!keep) window.scrollTo(0,0);
 }
 
 function itemRow(t){
@@ -284,6 +339,8 @@ function vHome(){
     : `<button class="btn sec" data-a="tab" data-t="save">Definir mi meta mensual</button>`}
   </div>
   ${cardSummary()}
+  ${loanSummary()}
+  ${cloudPrompt()}
   <div class="card">
     <h2>✅ Gastos por pagar <span class="sub">${plan.paid}/${plan.total}</span></h2>
     ${plan.total ? `<div class="bar"><i style="width:${plan.total ? plan.paid/plan.total*100 : 0}%"></i></div>
@@ -325,6 +382,41 @@ function cardSummary(){
     <div class="between muted" style="margin-top:8px"><span>Debes <b style="color:var(--text)">${money(c.debt)}</b></span><span>Disponible <b class="inc">${money(c.available)}</b></span></div></div>`;
 }
 
+let dsub = 'card';
+function vDebts(){
+  return `<div class="chips"><button class="${dsub==='card'?'on':''}" data-a="dsub" data-v="card">💳 Tarjeta</button><button class="${dsub==='loans'?'on':''}" data-a="dsub" data-v="loans">🤝 Préstamos</button></div>` + (dsub === 'loans' ? vLoans() : vCard());
+}
+function loanSummary(){
+  if (!S.loans.length) return '';
+  let m = 0, b = 0, od = 0;
+  S.loans.forEach(l => { const i = loanInfo(l); if (i.k < l.months) m += i.pay; b += i.balance; od += i.overdue; });
+  return `<div class="card"><h2>🤝 Préstamos <span class="sub"><a data-a="tabloans" style="color:var(--green)">ver</a></span></h2>
+    <div class="between"><span class="muted">Cuotas al mes</span><b>${money(m)}</b></div>
+    <div class="between" style="margin-top:6px"><span class="muted">Saldo pendiente</span><b class="exp">${money(b)}</b></div>
+    ${od ? `<div class="tip"><span class="e">⏰</span><div>Tienes <b>${od}</b> cuota${od>1?'s':''} por pagar. Entra a Deudas → Préstamos.</div></div>` : ''}</div>`;
+}
+function vLoans(){
+  const list = S.loans.map(l => {
+    const i = loanInfo(l), pct = i.k / l.months * 100;
+    return `<div class="card loan"><h2>🤝 ${esc(l.name)} <span class="sub">${i.k}/${l.months} cuotas</span></h2>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="nums"><div><span>Cuota mensual</span><b>${money(i.pay)}</b></div><div><span>Saldo pendiente</span><b class="exp">${money(i.balance)}</b></div>
+      <div><span>Intereses totales</span><b>${money(i.interest)}</b></div><div><span>${i.next ? 'Próxima cuota' : 'Estado'}</span><b>${i.next ? fmtDateY(i.next) : '¡Pagado! 🎉'}</b></div></div>
+      ${i.overdue ? `<div class="tip" style="margin:0 0 10px"><span class="e">⏰</span><div>Tienes <b>${i.overdue}</b> cuota${i.overdue>1?'s':''} por pagar.</div></div>` : ''}
+      <div class="btnrow"><button class="btn sec" data-a="editloan" data-id="${l.id}" style="flex:0 0 auto;width:auto">✏️</button>
+      ${i.k < l.months ? `<button class="btn" data-a="payloan" data-id="${l.id}">Pagar cuota ${i.k+1} (${money(i.pay)})</button>` : ''}</div></div>`;
+  }).join('');
+  return `${list || `<div class="card">${empty('🤝','No tienes préstamos registrados.<br>Agrega uno y te calculo la cuota, los intereses y cuánto te falta.')}</div>`}
+  <div class="card"><button class="btn" data-a="addloan">+ Agregar préstamo</button></div>
+  <div class="card"><h2>🧮 Calculadora de préstamo</h2>
+    <div class="field"><label>Monto del préstamo (${esc(S.settings.currency)})</label><input id="cAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej. 10000"></div>
+    <div class="f2"><div class="field"><label>Interés anual (%)</label><input id="cRate" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej. 18"></div>
+    <div class="field"><label>Plazo (meses)</label><input id="cMonths" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 12"></div></div>
+    <div id="cres">${calcBox(0,0,0)}</div>
+    <button class="btn sec" style="margin-top:12px" data-a="calc2loan">Guardar como mi préstamo</button>
+    <p class="hint">Cálculo con cuota fija mensual (sistema francés). Tu banco puede sumar seguros o comisiones.</p>
+  </div>`;
+}
 function vCard(){
   const c = cardInfo(), t = totals(cur);
   const list = inMonth(cur).filter(x => (x.type === 'expense' && x.pay === 'tarjeta') || x.type === 'cardpay').sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
@@ -468,6 +560,7 @@ function vStats(){
       <i style="height:${x.saving/max*100}%;background:var(--gold)" title="Ahorro"></i></div><small>${monthName(m,true)}</small></div>`).join('')}</div>
     <div class="legend"><span><i style="background:var(--green)"></i>Ingresos</span><span><i style="background:var(--red)"></i>Gastos</span><span><i style="background:var(--gold)"></i>Ahorro</span></div>
   </div>
+  ${cloudCard()}
   <div class="card"><h2>⚙️ Ajustes</h2>
     <div class="field"><label>Tu nombre</label><input id="nameIn" value="${esc(S.settings.name)}" placeholder="Opcional"></div>
     <div class="field"><label>Símbolo de moneda</label><input id="curIn" value="${esc(S.settings.currency)}" maxlength="4" placeholder="Q"></div>
@@ -475,7 +568,7 @@ function vStats(){
     <div class="btnrow"><button class="btn sec sm" data-a="export" style="flex:1">⬇ Respaldo</button>
       <label class="btn sec sm" style="flex:1;text-align:center;cursor:pointer">⬆ Restaurar<input type="file" accept="application/json" id="imp" hidden></label></div>
     <button class="btn danger" style="margin-top:10px" data-a="wipe">Borrar todos mis datos</button>
-    <p class="hint">Tus datos se guardan solo en este teléfono. Haz un respaldo de vez en cuando.</p>
+    <p class="hint">${CLOUD.user ? 'Tus datos se guardan en este teléfono y en tu cuenta de Google.' : 'Tus datos se guardan solo en este teléfono.'} Haz un respaldo de vez en cuando.</p>
   </div>`;
 }
 
@@ -534,6 +627,119 @@ function confirmSheet(msg, action){
   openSheet(`<h3>${msg}</h3><div class="btnrow"><button class="btn sec" data-a="close">Cancelar</button><button class="btn danger" data-a="${action}">Sí, continuar</button></div>`);
 }
 
+function loanForm(l){
+  const isEdit = !!l.id;
+  openSheet(`
+    <h3>${isEdit ? 'Editar préstamo' : 'Nuevo préstamo'}</h3>
+    <div class="field"><label>Nombre</label><input id="lName" maxlength="40" placeholder="Ej. Préstamo del banco, moto…" value="${esc(l.name||'')}"></div>
+    <div class="field"><label>Monto prestado (${esc(S.settings.currency)})</label><input class="amount" id="lAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${l.principal||''}"></div>
+    <div class="f2"><div class="field"><label>Interés anual (%)</label><input id="lRate" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej. 18" value="${l.rate ?? ''}"></div>
+    <div class="field"><label>Plazo (meses)</label><input id="lMonths" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 12" value="${l.months||''}"></div></div>
+    <div class="field"><label>Fecha en que lo recibiste</label><input id="lStart" type="date" value="${l.start || today()}"></div>
+    <div id="lpv">${calcBox(l.principal||0, l.rate||0, l.months||0)}</div>
+    <div class="btnrow" style="margin-top:14px">
+      ${isEdit ? `<button class="btn danger" data-a="delloan" data-id="${l.id}" style="flex:0 0 auto;width:auto">🗑</button>` : ''}
+      <button class="btn sec" data-a="close">Cancelar</button>
+      <button class="btn" data-a="saveloan" data-id="${l.id||''}">Guardar</button>
+    </div>`);
+}
+
+/* ============ Nube (inicio de sesión con Google) ============ */
+const CLOUD = { ready:false, user:null, status:'ok', synced:false, unsub:null, pushT:null };
+const cloudEnabled = () => !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey);
+const FBURL = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const UIDKEY = 'finanzas-cloud-uid';
+const GLOGO = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const hasData = d => d.tx.length || d.plan.length || d.loans.length || d.settings.goal || d.settings.cardLimit;
+
+async function cloudInit(){
+  if (!cloudEnabled() || CLOUD.ready || CLOUD.loading) return;
+  CLOUD.loading = true;
+  try {
+    const [appM, A, F] = await Promise.all([import(FBURL+'firebase-app.js'), import(FBURL+'firebase-auth.js'), import(FBURL+'firebase-firestore.js')]);
+    const app = appM.initializeApp(window.FIREBASE_CONFIG);
+    CLOUD.A = A; CLOUD.F = F; CLOUD.auth = A.getAuth(app); CLOUD.db = F.getFirestore(app); CLOUD.ready = true;
+    A.onAuthStateChanged(CLOUD.auth, u => { CLOUD.user = u; if (u) cloudStart(); else cloudStop(); render(true); });
+  } catch(e){ CLOUD.loading = false; CLOUD.error = true; render(true); }
+}
+function cloudRef(){ return CLOUD.F.doc(CLOUD.db, 'users', CLOUD.user.uid); }
+function cloudStart(){
+  cloudStop(); CLOUD.synced = false;
+  CLOUD.unsub = CLOUD.F.onSnapshot(cloudRef(), snap => cloudSnap(snap), () => setCloudStatus('error'));
+}
+function cloudStop(){ if (CLOUD.unsub) CLOUD.unsub(); CLOUD.unsub = null; CLOUD.synced = false; clearTimeout(CLOUD.pushT); }
+function parseRemote(r){ try { const d = JSON.parse(r.data); return d && Array.isArray(d.tx) ? norm(d) : null; } catch(e){ return null; } }
+function cloudSnap(snap){
+  const remote = snap.exists() ? snap.data() : null, uidNow = CLOUD.user.uid;
+  const r = remote ? parseRemote(remote) : null;
+  if (!CLOUD.synced){
+    CLOUD.synced = true;
+    if (!r){ if (hasData(S)) pushNow(); else setCloudStatus('ok'); return; }
+    if (!hasData(S)) return applyRemote(r, remote.updated);
+    if (localStorage.getItem(UIDKEY) === uidNow){
+      if ((remote.updated||0) > (S.updated||0)) applyRemote(r, remote.updated);
+      else if ((remote.updated||0) < (S.updated||0)) pushNow(); else setCloudStatus('ok');
+    } else {
+      openSheet(`<h3>☁️ Ya tienes datos en la nube</h3>
+        <p class="hint" style="margin:0 0 14px;font-size:14px">En la nube hay <b>${r.tx.length}</b> movimientos y en este teléfono <b>${S.tx.length}</b>. ¿Qué quieres hacer?</p>
+        <button class="btn" data-a="cloudmerge">🔀 Juntar los dos (recomendado)</button>
+        <button class="btn sec" style="margin-top:10px" data-a="cloudusecloud">☁️ Usar solo los de la nube</button>
+        <button class="btn sec" style="margin-top:10px" data-a="cloudusehere">📱 Usar solo los de este teléfono</button>`);
+      CLOUD.pending = r; CLOUD.pendingUpdated = remote.updated || 0;
+    }
+    return;
+  }
+  if (snap.metadata.hasPendingWrites || !r) return;
+  if ((remote.updated||0) > (S.updated||0)) applyRemote(r, remote.updated);
+  else setCloudStatus('ok');
+}
+function applyRemote(r, updated){
+  S = norm(r); S.updated = updated || Date.now(); save(true);
+  localStorage.setItem(UIDKEY, CLOUD.user.uid); setCloudStatus('ok'); render(true); toast('☁️ Datos sincronizados');
+}
+function mergeData(a, b){
+  const by = (x, y) => { const m = new Map(); [...x, ...y].forEach(i => { if (!m.has(i.id)) m.set(i.id, i); }); return [...m.values()]; };
+  const st = { ...b.settings }; Object.entries(a.settings).forEach(([k, v]) => { if (v) st[k] = v; });
+  return norm({ settings: st, tx: by(a.tx, b.tx), plan: by(a.plan, b.plan), loans: by(a.loans, b.loans) });
+}
+function schedulePush(){
+  if (!CLOUD.user || !CLOUD.synced) return;
+  setCloudStatus('saving'); clearTimeout(CLOUD.pushT); CLOUD.pushT = setTimeout(pushNow, 1000);
+}
+async function pushNow(){
+  if (!CLOUD.user) return;
+  try {
+    setCloudStatus('saving');
+    if (!S.updated) S.updated = Date.now();
+    await CLOUD.F.setDoc(cloudRef(), { data: JSON.stringify(S), updated: S.updated });
+    localStorage.setItem(UIDKEY, CLOUD.user.uid); setCloudStatus('ok');
+  } catch(e){ setCloudStatus('error'); }
+}
+function setCloudStatus(st){
+  CLOUD.status = st; const el = document.getElementById('cloudst'); if (el) el.textContent = cloudStatusText();
+}
+function cloudStatusText(){ return CLOUD.status === 'saving' ? '⏳ Guardando…' : CLOUD.status === 'error' ? '⚠️ Sin conexión' : '✓ Sincronizado'; }
+async function cloudLogin(){
+  if (!CLOUD.ready){ toast(CLOUD.error ? 'No se pudo cargar. Revisa tu internet.' : 'Cargando… intenta de nuevo en un momento'); cloudInit(); return; }
+  try { await CLOUD.A.signInWithPopup(CLOUD.auth, new CLOUD.A.GoogleAuthProvider()); }
+  catch(e){
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment'){
+      try { await CLOUD.A.signInWithRedirect(CLOUD.auth, new CLOUD.A.GoogleAuthProvider()); } catch(_){ toast('No se pudo iniciar sesión'); }
+    } else if (e.code === 'auth/unauthorized-domain') toast('Falta autorizar este sitio en Firebase');
+    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') toast('No se pudo iniciar sesión');
+  }
+}
+function cloudPrompt(){
+  if (!cloudEnabled() || CLOUD.user || !CLOUD.ready) return '';
+  return `<div class="card"><h2>☁️ Guarda tus datos en la nube</h2><p class="hint" style="margin:0 0 12px">Inicia sesión con Google y tendrás tu información en todos tus dispositivos.</p><button class="btn gbtn" data-a="login">${GLOGO} Iniciar sesión con Google</button></div>`;
+}
+function cloudCard(){
+  if (!cloudEnabled()) return `<div class="card"><h2>☁️ Sincronización</h2><p class="hint" style="margin:0">Todavía no está activada. Cuando se conecte el proyecto de Firebase, aquí podrás iniciar sesión con Google para ver tus datos en todos tus dispositivos.</p></div>`;
+  if (!CLOUD.user) return `<div class="card"><h2>☁️ Mis datos en la nube</h2><p class="hint" style="margin:0 0 12px">${CLOUD.error ? 'No se pudo cargar el inicio de sesión. Revisa tu internet y recarga.' : 'Inicia sesión con tu cuenta de Google y tus datos estarán en todos tus dispositivos.'}</p><button class="btn gbtn" data-a="login">${GLOGO} Iniciar sesión con Google</button></div>`;
+  return `<div class="card"><h2>☁️ Mis datos en la nube</h2><div class="between"><div style="min-width:0"><b>${esc(CLOUD.user.displayName||'Mi cuenta')}</b><div class="muted" style="overflow:hidden;text-overflow:ellipsis">${esc(CLOUD.user.email||'')}</div></div><span id="cloudst" class="muted" style="white-space:nowrap">${cloudStatusText()}</span></div>
+    <button class="btn sec" style="margin-top:12px" data-a="logout">Cerrar sesión</button></div>`;
+}
+
 /* ============ Feedback ============ */
 let toastT;
 function toast(msg){
@@ -562,7 +768,37 @@ document.addEventListener('click', e => {
     case 'prev': cur = shiftMonth(cur,-1); render(); break;
     case 'next': cur = shiftMonth(cur,1); render(); break;
     case 'tab': tab = el.dataset.t; render(); break;
-    case 'add': { const t = newTx(tab === 'save' ? 'saving' : tab === 'card' ? 'expense' : 'expense'); if (tab === 'card') t.pay = 'tarjeta'; txForm(t); break; }
+    case 'add': {
+      if (tab === 'card' && dsub === 'loans'){ loanForm({}); break; }
+      const t = newTx(tab === 'save' ? 'saving' : 'expense'); if (tab === 'card') t.pay = 'tarjeta'; txForm(t); break; }
+    case 'dsub': dsub = el.dataset.v; render(); break;
+    case 'tabloans': tab = 'card'; dsub = 'loans'; render(); break;
+    case 'addloan': loanForm({}); break;
+    case 'editloan': { const l = S.loans.find(x => x.id === id); if (l) loanForm(l); break; }
+    case 'calc2loan': {
+      const P = num(document.getElementById('cAmt').value), rt = num(document.getElementById('cRate').value), n = Math.round(num(document.getElementById('cMonths').value));
+      loanForm({ principal: P || '', rate: rt, months: n || '' }); break; }
+    case 'saveloan': {
+      const name = document.getElementById('lName').value.trim(), principal = num(document.getElementById('lAmt').value),
+            rate = num(document.getElementById('lRate').value), months = Math.round(num(document.getElementById('lMonths').value)), start = document.getElementById('lStart').value || today();
+      if (!name){ toast('Escribe un nombre para el préstamo'); return; }
+      if (!principal){ toast('Escribe el monto prestado'); return; }
+      if (months < 1 || months > 600){ toast('Escribe el plazo en meses'); return; }
+      if (rate > 300){ toast('Revisa el interés anual'); return; }
+      if (id){ Object.assign(S.loans.find(x => x.id === id), { name, principal, rate, months, start }); }
+      else S.loans.push({ id: uid(), name, principal, rate, months, start });
+      save(); closeModal(); dsub = 'loans'; tab = 'card'; render(); toast('Préstamo guardado ✓'); break; }
+    case 'delloan': S.loans = S.loans.filter(x => x.id !== id); save(); closeModal(); render(); toast('Préstamo eliminado (tus pagos registrados se conservan)'); break;
+    case 'payloan': {
+      const l = S.loans.find(x => x.id === id); if (!l) break; const i = loanInfo(l); if (i.k >= l.months) break;
+      S.tx.push({ id: uid(), type: 'expense', amount: i.pay, cat: 'Préstamo', note: l.name + ' · cuota ' + (i.k+1) + '/' + l.months, date: dateForCur(), pay: 'cuenta', loanId: l.id });
+      save(); render(true);
+      if (i.k + 1 >= l.months){ confetti(); toast('🎉 ¡Terminaste de pagar ' + l.name + '!'); } else toast('Cuota ' + (i.k+1) + ' registrada ✓'); break; }
+    case 'login': cloudLogin(); break;
+    case 'logout': if (CLOUD.ready) CLOUD.A.signOut(CLOUD.auth); toast('Sesión cerrada. Tus datos siguen en este teléfono.'); break;
+    case 'cloudmerge': { const m = mergeData(S, CLOUD.pending); S = m; S.updated = Date.now(); save(true); closeModal(); render(true); pushNow(); toast('☁️ Datos combinados'); break; }
+    case 'cloudusecloud': applyRemote(CLOUD.pending, CLOUD.pendingUpdated); closeModal(); break;
+    case 'cloudusehere': S.updated = Date.now(); save(true); closeModal(); pushNow(); toast('Se guardó lo de este teléfono en la nube'); break;
     case 'addsave': txForm(newTx('saving')); break;
     case 'close': closeModal(); break;
     case 'mf': mf = el.dataset.v; render(); break;
@@ -627,8 +863,8 @@ document.addEventListener('click', e => {
       const u = URL.createObjectURL(blob), l = document.createElement('a');
       l.href = u; l.download = 'respaldo-finanzas-'+today()+'.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); break;
     }
-    case 'wipe': confirmSheet('¿Borrar TODOS tus datos? No se puede deshacer.', 'wipeok'); break;
-    case 'wipeok': S = { settings:{ currency: S.settings.currency, goal:0, name:'', cardLimit:0 }, tx:[], plan:[] }; save(); closeModal(); render(); toast('Datos borrados'); break;
+    case 'wipe': confirmSheet(CLOUD.user ? '¿Borrar TODOS tus datos, también los de la nube? No se puede deshacer.' : '¿Borrar TODOS tus datos? No se puede deshacer.', 'wipeok'); break;
+    case 'wipeok': S = norm({ settings:{ currency: S.settings.currency } }); save(); closeModal(); render(); toast('Datos borrados'); break;
   }
 });
 function readForm(){
@@ -639,6 +875,11 @@ function readForm(){
   if (g('fNote')) draft.note = g('fNote').value.trim();
   if (g('fDate')) draft.date = g('fDate').value;
 }
+document.addEventListener('input', e => {
+  const id = e.target.id, v = x => document.getElementById(x).value;
+  if (id === 'lAmt' || id === 'lRate' || id === 'lMonths') document.getElementById('lpv').innerHTML = calcBox(num(v('lAmt')), num(v('lRate')), Math.round(num(v('lMonths'))));
+  if (id === 'cAmt' || id === 'cRate' || id === 'cMonths') document.getElementById('cres').innerHTML = calcBox(num(v('cAmt')), num(v('cRate')), Math.round(num(v('cMonths'))));
+});
 document.addEventListener('change', e => {
   if (e.target.id !== 'imp') return;
   const f = e.target.files[0]; if (!f) return;
@@ -647,7 +888,7 @@ document.addEventListener('change', e => {
     try {
       const d = JSON.parse(r.result);
       if (!d || !Array.isArray(d.tx) || !d.settings) throw 0;
-      S = { settings: { currency:'Q', goal:0, name:'', cardLimit:0, ...d.settings }, tx: d.tx, plan: Array.isArray(d.plan) ? d.plan : [] };
+      S = norm(d);
       save(); render(); toast('Respaldo restaurado ✓');
     } catch(err){ toast('Archivo no válido'); }
   };
@@ -655,6 +896,7 @@ document.addEventListener('change', e => {
 });
 
 render();
+cloudInit();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
