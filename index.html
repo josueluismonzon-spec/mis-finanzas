@@ -177,6 +177,20 @@ nav.tabs button.center:active{transform:scale(.94)}
 .calc{background:var(--card2);border-radius:16px;padding:14px;margin-top:10px}
 .calc .big2{font-size:28px;font-weight:800;color:var(--green)}
 .calc .r{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+@media (min-width:760px){
+header.top,.pills,main{max-width:780px}
+main{padding:8px 20px 120px}
+nav.tabs{left:50%;right:auto;transform:translateX(-50%);width:min(780px,100%);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0}
+nav.tabs button{font-size:12px}
+.sheet{max-width:620px;border-radius:26px;margin-bottom:5vh}
+.qa{gap:14px}
+.hero .big{font-size:46px}
+}
+@media (min-width:1100px){
+body{background:var(--bg)}
+header.top,.pills,main{max-width:860px}
+nav.tabs{width:min(860px,100%)}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
