@@ -98,6 +98,14 @@ h3.sec{font-size:17px;font-weight:800;margin:24px 2px 0}
 .btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--line)}
 .btn.danger{background:var(--redbg);color:var(--red);border:1px solid transparent}
 .btn.sm{width:auto;padding:9px 14px;font-size:14px;border-radius:12px}
+#gate{position:fixed;inset:0;z-index:9999;background:var(--bg,#f4f5f7);color:var(--ink,#111);display:none;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#gate.on{display:flex}
+#gate .gbox{max-width:380px;width:100%;text-align:center}
+#gate img{width:84px;height:84px;border-radius:22px;margin-bottom:14px}
+#gate h1{font-size:26px;margin-bottom:8px}
+#gate p{opacity:.75;margin:0 0 18px;line-height:1.5}
+#gate .btn{margin-top:10px;text-decoration:none;display:block}
+#gate .btn.alt{background:transparent;color:inherit;border:1px solid rgba(128,128,128,.4)}
 .gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;display:flex;align-items:center;justify-content:center;gap:10px}
 .chk{width:28px;height:28px;border-radius:9px;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:16px;color:transparent;background:var(--card2)}
 .chk.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:800}
@@ -184,6 +192,7 @@ nav.tabs button.center:active{transform:scale(.94)}
 <div class="pills" id="pills"></div>
 
 <main id="view"></main>
+<div id="gate" role="dialog" aria-modal="true"></div>
 
 <nav class="tabs" id="tabs">
   <button data-tab="home"><span class="t">🏠</span>Inicio</button>
@@ -335,6 +344,7 @@ function render(keep){
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $view.innerHTML = ({home:vHome, moves:vMoves, plan:vPlan, card:vDebts, save:vSave, stats:vStats})[tab]();
   if (!keep) window.scrollTo(0,0);
+  gateRender();
 }
 
 function renderPills(){
@@ -728,6 +738,39 @@ const UIDKEY = 'finanzas-cloud-uid';
 const GLOGO = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const hasData = d => d.tx.length || d.plan.length || d.loans.length || d.settings.goal || d.settings.cardLimit;
 
+/* ============ Licencia (solo correos autorizados) ============ */
+const LICKEY = 'finanzas-lic';
+const LIC = { state: cloudEnabled() ? (localStorage.getItem(LICKEY) ? 'ok' : 'checking') : 'ok' };
+function setLic(st){ LIC.state = st; gateRender(); }
+function gateRender(){
+  const g = document.getElementById('gate'); if (!g) return;
+  const u = CLOUD.user, st = LIC.state;
+  g.classList.toggle('on', st !== 'ok');
+  if (st === 'ok') { g.innerHTML = ''; return; }
+  const logo = '<img src="icon-192.png" alt="">';
+  const buy = '<a class="btn alt" href="venta/">Comprar mi acceso</a>';
+  const out = '<button class="btn alt" data-a="logout">Usar otra cuenta de Google</button>';
+  let h;
+  if (st === 'checking') h = logo + '<h1>Mis Finanzas</h1><p>Verificando tu acceso…</p>';
+  else if (st === 'login') h = logo + '<h1>Mis Finanzas</h1><p>Entra con la cuenta de Google que usaste en tu compra.</p><button class="btn gbtn" data-a="login">' + GLOGO + ' Entrar con Google</button>' + buy;
+  else if (st === 'nolic') h = logo + '<h1>Esta cuenta no tiene acceso</h1><p><b>' + esc(u && u.email || '') + '</b> no está en la lista de compradores. Si ya pagaste, escríbenos y te activamos: <b>+502 5450092</b> · josueluismonzon@gmail.com</p>' + buy + out;
+  else h = logo + '<h1>Sin conexión</h1><p>No pudimos verificar tu acceso. Revisa tu internet e intenta de nuevo.</p><button class="btn" data-a="retry">Reintentar</button>' + out;
+  g.innerHTML = h;
+}
+async function licCheck(u){
+  const email = (u.email || '').toLowerCase();
+  if (localStorage.getItem(LICKEY) !== email) setLic('checking');
+  try {
+    const snap = await CLOUD.F.getDoc(CLOUD.F.doc(CLOUD.db, 'licencias', email));
+    if (snap.exists() && snap.data().activo !== false){ localStorage.setItem(LICKEY, email); setLic('ok'); cloudStart(); }
+    else { localStorage.removeItem(LICKEY); cloudStop(); setLic('nolic'); }
+  } catch(e){
+    if (e && e.code === 'permission-denied'){ localStorage.removeItem(LICKEY); cloudStop(); setLic('nolic'); }
+    else if (localStorage.getItem(LICKEY) === email){ setLic('ok'); cloudStart(); }
+    else setLic('error');
+  }
+}
+
 async function cloudInit(){
   if (!cloudEnabled() || CLOUD.ready || CLOUD.loading) return;
   CLOUD.loading = true;
@@ -735,8 +778,8 @@ async function cloudInit(){
     const [appM, A, F] = await Promise.all([import(FBURL+'firebase-app.js'), import(FBURL+'firebase-auth.js'), import(FBURL+'firebase-firestore.js')]);
     const app = appM.initializeApp(window.FIREBASE_CONFIG);
     CLOUD.A = A; CLOUD.F = F; CLOUD.auth = A.getAuth(app); CLOUD.db = F.getFirestore(app); CLOUD.ready = true;
-    A.onAuthStateChanged(CLOUD.auth, u => { CLOUD.user = u; if (u) cloudStart(); else cloudStop(); render(true); });
-  } catch(e){ CLOUD.loading = false; CLOUD.error = true; render(true); }
+    A.onAuthStateChanged(CLOUD.auth, u => { CLOUD.user = u; if (u) licCheck(u); else { cloudStop(); localStorage.removeItem(LICKEY); setLic('login'); } render(true); });
+  } catch(e){ CLOUD.loading = false; CLOUD.error = true; if (LIC.state !== 'ok') setLic('error'); render(true); }
 }
 function cloudRef(){ return CLOUD.F.doc(CLOUD.db, 'users', CLOUD.user.uid); }
 function cloudStart(){
@@ -873,6 +916,7 @@ document.addEventListener('click', e => {
       save(); render(true);
       if (i.k + 1 >= l.months){ confetti(); toast('🎉 ¡Terminaste de pagar ' + l.name + '!'); } else toast('Cuota ' + (i.k+1) + ' registrada ✓'); break; }
     case 'login': cloudLogin(); break;
+    case 'retry': location.reload(); break;
     case 'logout': if (CLOUD.ready) CLOUD.A.signOut(CLOUD.auth); toast('Sesión cerrada. Tus datos siguen en este teléfono.'); break;
     case 'cloudmerge': { const m = mergeData(S, CLOUD.pending); S = m; S.updated = Date.now(); save(true); closeModal(); render(true); pushNow(); toast('☁️ Datos combinados'); break; }
     case 'cloudusecloud': applyRemote(CLOUD.pending, CLOUD.pendingUpdated); closeModal(); break;
