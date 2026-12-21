@@ -103,14 +103,15 @@ h3.sec{font-size:17px;font-weight:800;margin:24px 2px 0}
 .btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--line)}
 .btn.danger{background:var(--redbg);color:var(--red);border:1px solid transparent}
 .btn.sm{width:auto;padding:9px 14px;font-size:14px;border-radius:12px}
-#gate{position:fixed;inset:0;z-index:9999;background:var(--bg,#f4f5f7);color:var(--ink,#111);display:none;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#gate{position:fixed;inset:0;z-index:9999;background:radial-gradient(900px 500px at 15% -10%,rgba(52,211,153,.22),transparent 60%),radial-gradient(800px 500px at 100% 110%,rgba(59,130,246,.18),transparent 60%),var(--bg,#f4f5f7);color:var(--text,#111);display:none;align-items:center;justify-content:center;padding:24px;overflow:auto}
 #gate.on{display:flex}
-#gate .gbox{max-width:380px;width:100%;text-align:center}
-#gate img{width:84px;height:84px;border-radius:22px;margin-bottom:14px}
-#gate h1{font-size:26px;margin-bottom:8px}
-#gate p{opacity:.75;margin:0 0 18px;line-height:1.5}
-#gate .btn{margin-top:10px;text-decoration:none;display:block}
-#gate .btn.alt{background:transparent;color:inherit;border:1px solid rgba(128,128,128,.4)}
+#gate .gbox{width:100%;max-width:400px;text-align:center;background:var(--card,#fff);border:1px solid var(--line,rgba(128,128,128,.25));border-radius:28px;padding:34px 26px 26px;box-shadow:0 24px 70px rgba(0,0,0,.18)}
+#gate img{width:84px;height:84px;border-radius:22px;margin:0 auto 16px;display:block;box-shadow:0 10px 30px rgba(52,211,153,.3)}
+#gate h1{font-size:26px;line-height:1.15;letter-spacing:-.5px;margin-bottom:10px;font-weight:800}
+#gate p{color:var(--muted,#6b7280);margin:0 0 22px;line-height:1.55;font-size:15px;overflow-wrap:anywhere}
+#gate p b{color:var(--text,#111)}
+#gate .btn{margin-top:10px;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+#gate .btn.alt{background:transparent;color:var(--text,#111);border:1px solid var(--line,rgba(128,128,128,.35))}
 .gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;display:flex;align-items:center;justify-content:center;gap:10px}
 .chk{width:28px;height:28px;border-radius:9px;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:16px;color:transparent;background:var(--card2)}
 .chk.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:800}
@@ -776,7 +777,7 @@ function gateRender(){
   else if (st === 'login') h = logo + '<h1>Mis Finanzas</h1><p>Entra con la cuenta de Google que usaste en tu compra.</p><button class="btn gbtn" data-a="login">' + GLOGO + ' Entrar con Google</button>' + buy;
   else if (st === 'nolic') h = logo + '<h1>Esta cuenta no tiene acceso</h1><p><b>' + esc(u && u.email || '') + '</b> no está en la lista de compradores. Si ya pagaste, escríbenos y te activamos: <b>+502 5450 0392</b> · josueluismonzon@gmail.com</p>' + buy + out;
   else h = logo + '<h1>Sin conexión</h1><p>No pudimos verificar tu acceso. Revisa tu internet e intenta de nuevo.</p><button class="btn" data-a="retry">Reintentar</button>' + out;
-  g.innerHTML = h;
+  g.innerHTML = '<div class="gbox">' + h + '</div>';
 }
 async function licCheck(u){
   const email = (u.email || '').toLowerCase();
