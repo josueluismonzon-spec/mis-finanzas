@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis Finanzas · Controla tu dinero, ahorra y cumple tus metas</title>
+<meta name="description" content="App para tu celular: registra ingresos y gastos, separa cuenta y tarjeta, calcula tus préstamos y cumple tu meta de ahorro. Pago único.">
+<meta name="theme-color" content="#0a0d12">
+<meta property="og:title" content="Mis Finanzas · Controla tu dinero">
+<meta property="og:description" content="Ingresos, gastos, tarjeta, préstamos y metas de ahorro en una sola app para tu celular. Pago único.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://josueluismonzon-spec.github.io/mis-finanzas/venta/img/og.jpg">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--bg:#0a0d12;--bg2:#0f1620;--card:#131b26;--line:#222d3b;--text:#f3f6fa;--muted:#9aa8b9;--green:#34d399;--green2:#16a34a;--ink:#06281c}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.nav{position:sticky;top:0;z-index:30;background:rgba(10,13,18,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;text-decoration:none}
+.logo img{width:34px;height:34px;border-radius:9px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--green);color:var(--ink);font-weight:800;font-size:16px;padding:14px 26px;border-radius:999px;text-decoration:none;border:0;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 8px 30px rgba(52,211,153,.25)}
+.btn:hover{transform:translateY(-2px)}
+.btn.sm{padding:10px 20px;font-size:14px;box-shadow:none}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.btn[aria-disabled=true]{opacity:.55;pointer-events:none}
+.hero{position:relative;padding:56px 0 30px;overflow:hidden}
+.hero::before{content:"";position:absolute;width:700px;height:700px;border-radius:50%;background:#16a34a;filter:blur(160px);opacity:.28;left:-260px;top:-120px}
+.hero::after{content:"";position:absolute;width:600px;height:600px;border-radius:50%;background:#2563eb;filter:blur(160px);opacity:.22;right:-240px;top:200px}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.tag{display:inline-block;background:rgba(52,211,153,.12);color:var(--green);font-weight:700;font-size:13px;padding:7px 14px;border-radius:999px;border:1px solid rgba(52,211,153,.3);margin-bottom:18px}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.04;font-weight:800;letter-spacing:-2px}
+h1 em{font-style:normal;color:var(--green)}
+.lead{font-size:clamp(17px,2.2vw,21px);color:var(--muted);margin:20px 0 28px;max-width:540px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.trust{display:flex;gap:18px;flex-wrap:wrap;margin-top:26px;color:var(--muted);font-size:14px;font-weight:600}
+.trust span::before{content:"✓ ";color:var(--green)}
+.phone{width:290px;margin:0 auto;border-radius:44px;background:#111;border:2px solid #2b3038;padding:10px;box-shadow:0 40px 90px rgba(0,0,0,.6);position:relative}
+.phone::before{content:"";position:absolute;left:50%;top:18px;width:14px;height:14px;margin-left:-7px;background:#0a0a0a;border-radius:50%;z-index:2;box-shadow:0 0 0 2px #1c1f26}
+.phone img{width:100%;height:auto;display:block;border-radius:34px}
+.hero .phone{transform:rotate(3deg)}
+section{padding:72px 0}
+.sec-h{text-align:center;max-width:680px;margin:0 auto 44px}
+.sec-h h2{font-size:clamp(28px,4.4vw,42px);font-weight:800;letter-spacing:-1.2px;line-height:1.1}
+.sec-h p{color:var(--muted);margin-top:14px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.card .ic{width:50px;height:50px;border-radius:15px;background:rgba(52,211,153,.12);display:grid;place-items:center;font-size:25px;margin-bottom:14px}
+.card h3{font-size:19px;font-weight:800;margin-bottom:6px}
+.card p{color:var(--muted);font-size:15px}
+.show{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-bottom:70px}
+.show:nth-of-type(even) .show-t{order:2}
+.show h3{font-size:clamp(26px,3.6vw,36px);font-weight:800;letter-spacing:-1px;line-height:1.12}
+.show p{color:var(--muted);font-size:18px;margin-top:14px}
+.show ul{list-style:none;margin-top:18px;display:grid;gap:10px}
+.show li{font-weight:600}
+.show li::before{content:"✓";color:var(--green);font-weight:800;margin-right:10px}
+.video{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.video video{display:block;width:100%;max-width:320px;margin:0 auto;border-radius:30px;border:2px solid #2b3038;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+.step{position:relative;padding-top:64px}
+.step::before{counter-increment:s;content:counter(s);position:absolute;left:24px;top:20px;width:34px;height:34px;border-radius:50%;background:var(--green);color:var(--ink);font-weight:800;display:grid;place-items:center}
+.install{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.install ol{margin:12px 0 0 20px;color:var(--muted);font-size:15px;display:grid;gap:8px}
+.install ol b{color:var(--text)}
+.price{max-width:460px;margin:0 auto;text-align:center;background:linear-gradient(160deg,#16301f,#131b26 60%);border:1px solid rgba(52,211,153,.35);border-radius:30px;padding:38px 30px;box-shadow:0 30px 80px rgba(22,163,74,.18)}
+.price .lbl{color:var(--green);font-weight:800;font-size:14px;letter-spacing:.6px;text-transform:uppercase}
+.price .amt{font-size:68px;font-weight:800;letter-spacing:-2px;margin:8px 0 2px;line-height:1.1}
+.price .once{color:var(--muted);font-weight:600;margin-bottom:22px}
+.price ul{list-style:none;text-align:left;display:grid;gap:11px;margin:0 0 26px}
+.price li::before{content:"✓";color:var(--green);font-weight:800;margin-right:10px}
+.price .btn{width:100%;font-size:18px;padding:17px}
+.price small{display:block;color:var(--muted);margin-top:14px;font-size:13px}
+.faq{max-width:760px;margin:0 auto;display:grid;gap:12px}
+details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px}
+summary{font-weight:700;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";color:var(--green);font-size:24px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);margin-top:12px}
+.final{text-align:center}
+.final h2{font-size:clamp(30px,5vw,50px);font-weight:800;letter-spacing:-1.5px;line-height:1.08;margin-bottom:12px}
+.final p{color:var(--muted);margin-bottom:26px;font-size:18px}
+footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:14px;text-align:center}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s,transform .7s}
+.reveal.in{opacity:1;transform:none}
+@media (max-width:860px){
+  .hero .wrap,.show{grid-template-columns:1fr}
+  .show{gap:30px;margin-bottom:56px}.show:nth-of-type(even) .show-t{order:0}
+  .grid,.steps,.install{grid-template-columns:1fr}
+  .hero{padding-top:36px}.hero .phone{transform:none;margin-top:10px}
+  header.nav .btn.sm{padding:9px 16px}
+  section{padding:54px 0}
+}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="nav"><div class="wrap">
+  <a class="logo" href="#"><img src="../icon-192.png" alt="">Mis Finanzas</a>
+  <a class="btn sm buy" href="#precio">Comprar</a>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <div>
+    <span class="tag">📱 App para tu celular</span>
+    <h1>Toma el control<br>de <em>tu dinero</em></h1>
+    <p class="lead">Registra tus ingresos y gastos, separa tu cuenta y tu tarjeta, calcula tus préstamos y cumple tu meta de ahorro, todo en una sola app.</p>
+    <div class="cta">
+      <a class="btn buy" href="#precio">Quiero mi app <span class="price-inline"></span></a>
+      <a class="btn ghost" href="#video">Ver cómo funciona</a>
+    </div>
+    <div class="trust"><span>Pago único</span><span>Sin anuncios</span><span>Funciona sin internet</span></div>
+  </div>
+  <div class="phone"><img src="img/home.webp" alt="Pantalla de inicio de Mis Finanzas" width="780" height="1688"></div>
+</div></section>
+
+<section id="funciones"><div class="wrap">
+  <div class="sec-h reveal"><h2>Todo lo que necesitas para ordenar tu dinero</h2><p>Simple, clara y hecha para usarse todos los días.</p></div>
+  <div class="grid">
+    <div class="card reveal"><div class="ic">🧾</div><h3>Ingresos y gastos</h3><p>Anota cada movimiento en segundos, con categoría, detalle y fecha. Mira cuánto tienes disponible en todo momento.</p></div>
+    <div class="card reveal"><div class="ic">✅</div><h3>Lista de gastos por pagar</h3><p>Crea tu plan mensual (renta, luz, internet…) y márcalo como pagado. Se registra solo como gasto.</p></div>
+    <div class="card reveal"><div class="ic">💳</div><h3>Cuenta y tarjeta, separadas</h3><p>Sabe cuánto gastas de tu cuenta corriente y cuánto de tu tarjeta de crédito, con límite, deuda y disponible.</p></div>
+    <div class="card reveal"><div class="ic">🤝</div><h3>Calculadora de préstamos</h3><p>Cuota mensual, intereses totales, saldo pendiente y próxima fecha de pago. Registra cada cuota con un toque.</p></div>
+    <div class="card reveal"><div class="ic">🐷</div><h3>Meta de ahorro mensual</h3><p>Define cuánto quieres ahorrar, mira tu progreso, gana logros y celebra cada vez que cumples.</p></div>
+    <div class="card reveal"><div class="ic">☁️</div><h3>En todos tus dispositivos</h3><p>Inicia sesión con Google y tus datos aparecen en tu celular, tablet o computadora.</p></div>
+  </div>
+</div></section>
+
+<section style="padding-top:20px"><div class="wrap">
+  <div class="show reveal">
+    <div class="show-t"><h3>Tu tarjeta de crédito bajo control</h3><p>Deja de preguntarte cuánto debes. Ve tu límite, lo gastado y lo que te queda disponible.</p>
+      <ul><li>Compras y pagos de tarjeta por separado</li><li>Aviso cuando te acercas al límite</li><li>Tu cuenta corriente no se mezcla</li></ul></div>
+    <div class="phone"><img src="img/card.webp" alt="Tarjeta de crédito" loading="lazy" width="780" height="1688"></div>
+  </div>
+  <div class="show reveal">
+    <div class="show-t"><h3>Sabe cuánto pagarás por tu préstamo</h3><p>Escribe el monto, el interés y el plazo, y mira al instante tu cuota y cuánto pagarás de intereses.</p>
+      <ul><li>Cuota fija mensual calculada</li><li>Saldo pendiente siempre al día</li><li>Te avisa si tienes cuotas por pagar</li></ul></div>
+    <div class="phone"><img src="img/loans.webp" alt="Calculadora de préstamos" loading="lazy" width="780" height="1688"></div>
+  </div>
+  <div class="show reveal">
+    <div class="show-t"><h3>Ahorrar nunca fue tan motivador</h3><p>Una meta clara cada mes, un círculo que se llena y logros que celebran tu constancia.</p>
+      <ul><li>Meta mensual y cuánto ahorrar por día</li><li>Logros del 25% al 100% y racha de meses</li><li>Mensajes que te animan a seguir</li></ul></div>
+    <div class="phone"><img src="img/save.webp" alt="Meta de ahorro" loading="lazy" width="780" height="1688"></div>
+  </div>
+</div></section>
+
+<section class="video" id="video"><div class="wrap">
+  <div class="sec-h reveal" style="margin-bottom:30px"><h2>Míralo en acción</h2><p>28 segundos para ver cómo funciona.</p></div>
+  <video controls playsinline preload="none" poster="img/poster.jpg" src="promo.mp4"></video>
+</div></section>
+
+<section id="despues"><div class="wrap">
+  <div class="sec-h reveal"><h2>Qué pasa después de pagar</h2><p>Recibes tu app lista para instalar en tu celular. Así de fácil.</p></div>
+  <div class="steps">
+    <div class="card step reveal"><h3>Pagas</h3><p>Haces tu pago único desde el botón de compra.</p></div>
+    <div class="card step reveal"><h3>Recibes tu enlace</h3><p>Te enviamos el enlace de tu app con las instrucciones para instalarla.</p></div>
+    <div class="card step reveal"><h3>La instalas</h3><p>La agregas a tu pantalla de inicio y la usas como cualquier otra app.</p></div>
+  </div>
+  <div class="install">
+    <div class="card reveal"><h3>🤖 En Android</h3><ol><li>Abre el enlace que te enviamos en <b>Chrome</b>.</li><li>Toca los tres puntos <b>⋮</b> arriba a la derecha.</li><li>Elige <b>“Instalar app”</b> o <b>“Agregar a la pantalla de inicio”</b>.</li><li>¡Listo! Verás el ícono de Mis Finanzas con tus otras apps.</li></ol></div>
+    <div class="card reveal"><h3>🍎 En iPhone</h3><ol><li>Abre el enlace que te enviamos en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>“Agregar a inicio”</b>.</li><li>Toca <b>Agregar</b>. ¡Listo, ya tienes tu app!</li></ol></div>
+  </div>
+</div></section>
+
+<section id="precio" style="background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="wrap">
+  <div class="sec-h reveal"><h2>Un solo pago, tuya para siempre</h2><p>Sin mensualidades ni letra chica.</p></div>
+  <div class="price reveal">
+    <div class="lbl">Pago único</div>
+    <div class="amt" id="amt">—</div>
+    <div class="once">una sola vez</div>
+    <ul>
+      <li>Ingresos, gastos y plan de pagos</li><li>Cuenta corriente y tarjeta de crédito</li><li>Calculadora y control de préstamos</li>
+      <li>Meta de ahorro con logros</li><li>Inicio de sesión con Google y sincronización</li><li>Enlace de tu app e instrucciones de instalación</li>
+    </ul>
+    <a class="btn buy" id="buyBtn" href="#">Comprar ahora</a>
+    <small>Después de pagar recibes el enlace de tu app.</small>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-h reveal"><h2>Preguntas frecuentes</h2></div>
+  <div class="faq">
+    <details class="reveal"><summary>¿Hay que pagar cada mes?</summary><p>No. Es un pago único: pagas una vez y es tuya.</p></details>
+    <details class="reveal"><summary>¿Funciona en iPhone y en Android?</summary><p>Sí. Se instala desde el navegador (Safari en iPhone, Chrome en Android) y queda como una app más en tu pantalla de inicio.</p></details>
+    <details class="reveal"><summary>¿Necesito internet para usarla?</summary><p>Puedes registrar tus movimientos sin conexión. Solo necesitas internet para sincronizar tus datos entre dispositivos.</p></details>
+    <details class="reveal"><summary>¿Mis datos están seguros?</summary><p>Tus datos se guardan en tu teléfono y, si inicias sesión con Google, en tu cuenta personal. Las reglas de seguridad hacen que solo tú puedas verlos.</p></details>
+    <details class="reveal"><summary>¿Puedo usarla en varios dispositivos?</summary><p>Sí. Inicia sesión con tu cuenta de Google en cada uno y tus datos aparecen en todos.</p></details>
+    <details class="reveal"><summary>¿Tiene anuncios?</summary><p>No. Sin anuncios.</p></details>
+    <details class="reveal"><summary>¿Qué moneda usa?</summary><p>Viene en quetzales (Q), y puedes cambiar el símbolo de moneda desde los ajustes.</p></details>
+  </div>
+</div></section>
+
+<section class="final" style="padding-top:20px"><div class="wrap reveal">
+  <h2>Empieza hoy a ordenar<br>tu dinero 💚</h2>
+  <p>Tu dinero, tus metas, en la palma de tu mano.</p>
+  <a class="btn buy" href="#precio" style="font-size:18px;padding:17px 34px">Quiero mi app</a>
+</div></section>
+
+<footer><div class="wrap">© <span id="yr"></span> Mis Finanzas · Hecha para ordenar tu dinero</div></footer>
+
+<script>
+/* ===== CONFIGURACIÓN: cambia solo estas dos líneas ===== */
+const PRECIO  = "";   // Ejemplo: "50"  (se muestra como Q50). Déjalo vacío para ocultar el monto.
+const PAY_URL = "";   // Pega aquí tu enlace de pago. Mientras esté vacío, el botón dice "Muy pronto".
+/* ======================================================= */
+const money = PRECIO ? "Q" + PRECIO : "";
+if (money) document.getElementById("amt").textContent = money; else { document.getElementById("amt").style.display = "none"; document.querySelector(".price .once").style.display = "none"; }
+document.querySelectorAll(".price-inline").forEach(e => e.textContent = money ? "· " + money : "");
+const buyBtn = document.getElementById("buyBtn");
+if (PAY_URL) { buyBtn.href = PAY_URL; buyBtn.target = "_blank"; buyBtn.rel = "noopener"; }
+else { buyBtn.textContent = "Muy pronto"; buyBtn.setAttribute("aria-disabled", "true"); }
+document.getElementById("yr").textContent = new Date().getFullYear();
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+document.querySelectorAll(".reveal").forEach(e => io.observe(e));
+</script>
+</body>
+</html>
