@@ -86,7 +86,6 @@ h3.sec{font-size:17px;font-weight:800;margin:24px 2px 0}
 .bar{height:12px;background:var(--card2);border-radius:99px;overflow:hidden}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#16a34a);border-radius:99px;transition:width .5s}
 .bar.red>i{background:linear-gradient(90deg,#f87171,#dc2626)}
-.bar.warn>i{background:linear-gradient(90deg,#fbbf24,#f97316)}
 .bar.gold>i{background:linear-gradient(90deg,#fbbf24,#d97706)}
 .between{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .muted{color:var(--muted);font-size:13px}
@@ -181,13 +180,6 @@ nav.tabs button.center:active{transform:scale(.94)}
 .cardviz .between{font-size:13px;margin-top:8px;opacity:.92}
 .tag{display:inline-block;font-size:11px;background:var(--bluebg);color:var(--blue);border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700}
 .tag.g{background:var(--greenbg);color:var(--green)}
-.bgt{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
-.bgt:last-child{border-bottom:0;padding-bottom:0}
-.bgt .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:8px;font-weight:700}
-.bgt .top span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bgt .top small{color:var(--muted);font-weight:600;white-space:nowrap}
-.bgt .msg{font-size:12.5px;margin-top:6px;color:var(--muted)}
-.bgt .msg.bad{color:var(--red);font-weight:700}
 .tag.y{background:rgba(245,158,11,.16);color:var(--gold)}
 .loan .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .loan .nums div{background:var(--card2);border-radius:14px;padding:10px 12px}
@@ -255,8 +247,7 @@ const ALLCATS = {}; Object.values(CATS).flat().forEach(([e,n]) => ALLCATS[n] = e
 const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 function norm(d){
-  const st = { currency:'Q', goal:0, name:'', cardLimit:0, budgets:{}, ...(d.settings||{}) };
-  if (!st.budgets || typeof st.budgets !== 'object') st.budgets = {};
+  const st = { currency:'Q', goal:0, name:'', cardLimit:0, ...(d.settings||{}) };
   if (!st.currency || st.currency === '$') st.currency = 'Q';
   return { settings: st, tx: Array.isArray(d.tx) ? d.tx : [], plan: Array.isArray(d.plan) ? d.plan : [], loans: Array.isArray(d.loans) ? d.loans : [], updated: d.updated || 0 };
 }
@@ -474,7 +465,6 @@ function vHome(){
     <div class="between muted" style="margin-top:8px"><span>Ahorrado ${money(t.saving)}</span><span>Meta ${money(goal)}</span></div>`
     : `<button class="btn sec" data-a="tab" data-t="save">Definir mi meta mensual</button>`}
   </div>
-  ${budgetCard(3)}
   ${cardSummary()}
   ${loanSummary()}
   ${cloudPrompt()}
@@ -591,50 +581,6 @@ function planStatus(k){
   S.plan.forEach(p => { if (paidIds.has(p.id)) paid++; else pending += p.amount; });
   return { total: S.plan.length, paid, pending, paidIds };
 }
-/* ============ Presupuesto mensual por categoría ============ */
-function catSpent(cat, k){ return inMonth(k).filter(t => t.type === 'expense' && t.cat === cat).reduce((a,t) => a + t.amount, 0); }
-function budgetCard(limit){
-  const B = S.settings.budgets || {}, cats = Object.keys(B).filter(c => B[c] > 0);
-  const rows = cats.map(c => ({ c, lim: B[c], sp: catSpent(c, cur) })).map(r => ({ ...r, pct: r.sp / r.lim * 100 }))
-    .sort((a,b) => b.pct - a.pct);
-  const shown = limit ? rows.slice(0, limit) : rows;
-  const dl = daysLeft(cur);
-  const tot = rows.reduce((a,r) => a + r.lim, 0), totSp = rows.reduce((a,r) => a + r.sp, 0);
-  const body = shown.length ? shown.map(r => {
-    const left = r.lim - r.sp, cls = r.pct > 100 ? 'red' : r.pct >= 80 ? 'warn' : '';
-    const msg = left < 0 ? `<div class="msg bad">🔥 ¡Te pasaste ${money(-left)}!</div>`
-      : `<div class="msg">${r.pct >= 80 ? '🔥 ¡Casi te pasas! ' : ''}Te quedan ${money(left)}${dl > 0 ? ' · ' + money(left / dl) + ' por día' : ''}</div>`;
-    return `<button class="bgt" data-a="editbudget" data-cat="${esc(r.c)}"><div class="top"><span>${r.pct >= 80 ? '🔥 ' : ''}${ALLCATS[r.c]||'📦'} ${esc(r.c)}</span><small>${money(r.sp)} de ${money(r.lim)}</small></div><div class="bar ${cls}"><i style="width:${Math.min(100, r.pct)}%"></i></div>${msg}</button>`;
-  }).join('') : empty('🛒','Ponle un límite mensual a lo que más gastas:<br>ocio, comida, ropa… y la app te avisa antes de pasarte.');
-  return `<div class="card">
-    <h2>${rows.some(r => r.pct >= 80) ? '🛒🔥' : '🛒'} Presupuesto del mes ${rows.length ? `<span class="sub">${money(totSp)} / ${money(tot)}</span>` : ''}</h2>
-    <div class="list">${body}</div>
-    ${limit && rows.length > limit ? `<button class="btn sec" style="margin-top:12px" data-a="tab" data-t="plan">Ver todos (${rows.length})</button>` : ''}
-    <button class="btn ${rows.length ? 'sec' : ''}" style="margin-top:12px" data-a="addbudget">+ ${rows.length ? 'Agregar o cambiar límite' : 'Crear mi presupuesto'}</button>
-  </div>`;
-}
-function budgetForm(cat){
-  const B = S.settings.budgets || {}, isEdit = !!cat && B[cat] > 0;
-  const first = cat || (CATS.expense.map(c => c[1]).find(n => !(B[n] > 0)) || CATS.expense[0][1]);
-  openSheet(`
-    <h3>${isEdit ? 'Editar presupuesto' : 'Nuevo presupuesto mensual'}</h3>
-    <div class="field"><label>Categoría</label><select id="bCat">${catOptions('expense', first)}</select></div>
-    <div class="field"><label>Límite al mes (${esc(S.settings.currency)})</label><input class="amount" id="bAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${isEdit ? B[cat] : (B[first] || '')}"></div>
-    <p class="hint" style="margin:-4px 0 12px">Cuenta todos los gastos de esa categoría del mes: cuenta, efectivo y tarjeta. Te avisamos al llegar al 80% y al pasarte.</p>
-    <div class="btnrow">
-      ${isEdit ? `<button class="btn danger" data-a="delbudget" data-cat="${esc(cat)}" style="flex:0 0 auto;width:auto">🗑</button>` : ''}
-      <button class="btn sec" data-a="close">Cancelar</button>
-      <button class="btn" data-a="savebudget">Guardar</button>
-    </div>`);
-}
-function budgetAlert(d, k, idx){
-  const lim = (S.settings.budgets || {})[d.cat];
-  if (d.type !== 'expense' || !(lim > 0)) return '';
-  const after = catSpent(d.cat, k), before = idx < 0 ? after - d.amount : after;
-  if (after > lim && before <= lim) return '🔥 ¡Te pasaste del presupuesto de ' + d.cat + ' por ' + money(after - lim) + '!';
-  if (after >= lim * .8 && before < lim * .8) return '🔥 Ya usaste el ' + Math.round(after / lim * 100) + '% de tu presupuesto de ' + d.cat;
-  return '';
-}
 function vPlan(){
   const st = planStatus(cur);
   const total = S.plan.reduce((a,p) => a + p.amount, 0);
@@ -655,8 +601,7 @@ function vPlan(){
     </div>
     <button class="btn" style="margin-top:14px" data-a="addplan">+ Agregar gasto al plan</button>
     <p class="hint">Al marcar ✓ se registra automáticamente como gasto del mes. Si lo desmarcas, se elimina. La lista se reinicia cada mes.</p>
-  </div>
-  ${budgetCard()}`;
+  </div>`;
 }
 
 function savingStreak(){
@@ -921,7 +866,6 @@ function applyRemote(r, updated){
 function mergeData(a, b){
   const by = (x, y) => { const m = new Map(); [...x, ...y].forEach(i => { if (!m.has(i.id)) m.set(i.id, i); }); return [...m.values()]; };
   const st = { ...b.settings }; Object.entries(a.settings).forEach(([k, v]) => { if (v) st[k] = v; });
-  st.budgets = { ...(b.settings.budgets || {}), ...(a.settings.budgets || {}) };
   return norm({ settings: st, tx: by(a.tx, b.tx), plan: by(a.plan, b.plan), loans: by(a.loans, b.loans) });
 }
 function schedulePush(){
@@ -1046,24 +990,16 @@ document.addEventListener('click', e => {
       else delete draft.pay;
       const i = S.tx.findIndex(x => x.id === draft.id);
       if (i >= 0) S.tx[i] = {...S.tx[i], ...draft}; else S.tx.push(draft);
-      const wasSaving = draft.type === 'saving', k = mkey(draft.date), before = S.settings.goal && totals(k).saving, bmsg = budgetAlert(draft, k, i);
+      const wasSaving = draft.type === 'saving', k = mkey(draft.date), before = S.settings.goal && totals(k).saving;
       save(); closeModal(); if (mkey(draft.date) !== cur){ cur = mkey(draft.date); } render();
       if (wasSaving){
         if (S.settings.goal && totals(k).saving >= S.settings.goal && before < S.settings.goal){ confetti(); toast('🏆 ¡META MENSUAL CUMPLIDA! ¡Felicidades!'); }
         else toast(CELEB[Math.floor(Math.random()*CELEB.length)]);
-      } else if (bmsg) toast(bmsg);
-      else if (draft.type === 'expense' && draft.pay === 'tarjeta' && cardInfo().limit && cardInfo().pct >= 80) toast('🚨 Ya usas el '+Math.round(cardInfo().pct)+'% de tu tarjeta');
+      } else if (draft.type === 'expense' && draft.pay === 'tarjeta' && cardInfo().limit && cardInfo().pct >= 80) toast('🚨 Ya usas el '+Math.round(cardInfo().pct)+'% de tu tarjeta');
       else toast('Guardado ✓');
       break;
     }
     case 'deltx': S.tx = S.tx.filter(x => x.id !== draft.id); save(); closeModal(); render(); toast('Movimiento eliminado'); break;
-    case 'addbudget': budgetForm(''); break;
-    case 'editbudget': budgetForm(el.dataset.cat); break;
-    case 'savebudget': {
-      const c = document.getElementById('bCat').value, a = num(document.getElementById('bAmt').value);
-      if (!(a > 0)){ toast('Escribe un límite mayor a 0'); document.getElementById('bAmt').focus(); return; }
-      S.settings.budgets = { ...(S.settings.budgets || {}), [c]: a }; S.updated = Date.now(); save(); closeModal(); render(); toast('🛒 Presupuesto guardado'); break; }
-    case 'delbudget': { const b = { ...(S.settings.budgets || {}) }; delete b[el.dataset.cat]; S.settings.budgets = b; save(); closeModal(); render(); toast('Presupuesto eliminado'); break; }
     case 'addplan': planForm({}); break;
     case 'editplan': { const p = S.plan.find(x => x.id === id); if (p) planForm(p); break; }
     case 'saveplan': {
