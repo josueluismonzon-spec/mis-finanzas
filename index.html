@@ -180,6 +180,17 @@ nav.tabs button.center:active{transform:scale(.94)}
 .cardviz .between{font-size:13px;margin-top:8px;opacity:.92}
 .tag{display:inline-block;font-size:11px;background:var(--bluebg);color:var(--blue);border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700}
 .tag.g{background:var(--greenbg);color:var(--green)}
+.hb h2{display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.hb .hnum{font-size:30px;font-weight:800;letter-spacing:-1px;margin:6px 0 2px}
+.hb .hnum small{font-size:15px;color:var(--muted);font-weight:600;letter-spacing:0}
+.hb .note{border-radius:14px;padding:10px 14px;margin-top:12px;font-weight:600;font-size:14px;background:var(--card2)}
+.hb .note.good{background:var(--greenbg);color:var(--green)}
+.hb .note.bad{background:rgba(239,68,68,.12);color:var(--red)}
+.hb h4{margin:16px 0 4px;font-size:14px;color:var(--muted);font-weight:700}
+.hbrow{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line)}
+.hbrow:last-child{border-bottom:0}
+.hbrow .top{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-bottom:7px}
+.hbrow .top small{color:var(--muted);font-weight:600;white-space:nowrap}
 .rep{display:flex;gap:10px;align-items:center;font-weight:600;margin:4px 0 14px}
 .rep input{width:22px;height:22px;flex:none;accent-color:var(--green)}
 .tag.y{background:rgba(245,158,11,.16);color:var(--gold)}
@@ -239,7 +250,7 @@ nav.tabs{width:min(860px,100%)}
 /* ============ Datos ============ */
 const KEY = 'finanzas-v1';
 const CATS = {
-  expense: [['🍔','Comida'],['🚌','Transporte'],['🏠','Casa / Renta'],['💡','Servicios'],['💊','Salud'],['📚','Educación'],['🎉','Ocio'],['🛍️','Ropa / Compras'],['🤝','Préstamo'],['💳','Deudas'],['📦','Otros']],
+  expense: [['🍔','Comida'],['🚌','Transporte'],['🏠','Casa / Renta'],['💡','Servicios'],['💊','Salud'],['📚','Educación'],['🎉','Ocio'],['🛍️','Ropa / Compras'],['🧩','Hobbies'],['🤝','Préstamo'],['💳','Deudas'],['📦','Otros']],
   income:  [['💼','Salario'],['🏪','Negocio'],['✨','Extra'],['🎁','Regalo'],['💰','Otros']],
   saving:  [['🐷','Ahorro'],['🎯','Meta especial'],['🛟','Emergencias']],
   cardpay: [['💳','Pago de tarjeta']],
@@ -251,7 +262,7 @@ const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto
 function norm(d){
   const st = { currency:'Q', goal:0, name:'', cardLimit:0, ...(d.settings||{}) };
   if (!st.currency || st.currency === '$') st.currency = 'Q';
-  return { settings: st, tx: Array.isArray(d.tx) ? d.tx : [], plan: Array.isArray(d.plan) ? d.plan : [], loans: Array.isArray(d.loans) ? d.loans : [], updated: d.updated || 0 };
+  return { settings: st, hobbies: Array.isArray(d.hobbies) ? d.hobbies : [], tx: Array.isArray(d.tx) ? d.tx : [], plan: Array.isArray(d.plan) ? d.plan : [], loans: Array.isArray(d.loans) ? d.loans : [], updated: d.updated || 0 };
 }
 let S = load();
 function load(){
@@ -467,6 +478,7 @@ function vHome(){
     <div class="between muted" style="margin-top:8px"><span>Ahorrado ${money(t.saving)}</span><span>Meta ${money(goal)}</span></div>`
     : `<button class="btn sec" data-a="tab" data-t="save">Definir mi meta mensual</button>`}
   </div>
+  ${hobbiesHome()}
   ${cardSummary()}
   ${loanSummary()}
   ${cloudPrompt()}
@@ -591,7 +603,79 @@ function planStatus(k){
   items.forEach(p => { if (paidIds.has(p.id)) paid++; else pending += p.amount; });
   return { total: items.length, paid, pending, paidIds, items };
 }
+/* ============ Hobbies (presupuesto fijo mensual, tipo coleccionista) ============ */
+const HICONS = ['🧩','🎮','🃏','🏎️','🧸','📚','🎸','📷','⚽','🎨','🪙','👟','💎','🌱','🎧','🛠️'];
+let psub = 'pagar';
+function hobbySpent(h, k){ return S.tx.filter(t => t.hobbyId === h.id && mkey(t.date) === k).reduce((a,t) => a + t.amount, 0); }
+function hobbyInfo(h, k){
+  k = k || cur; let carry = 0, m = h.start || k, n = 0;
+  while (m < k && n < 240){ carry += h.budget - hobbySpent(h, m); m = shiftMonth(m, 1); n++; }
+  const spent = hobbySpent(h, k), avail = h.budget + carry, left = avail - spent;
+  return { spent, carry, avail, left, pct: avail > 0 ? spent / avail * 100 : (spent > 0 ? 999 : 0) };
+}
+function hobbyBar(pct){ return pct > 100 ? 'red' : pct >= 80 ? 'warn' : ''; }
+function hobbyCard(h){
+  const i = hobbyInfo(h), buys = S.tx.filter(t => t.hobbyId === h.id && mkey(t.date) === cur).sort((a,b) => b.date.localeCompare(a.date));
+  const months = []; for (let n = 5; n >= 0; n--) months.push(shiftMonth(cur, -n));
+  const hist = months.map(m => [m, hobbySpent(h, m)]), mx = Math.max(h.budget, ...hist.map(x => x[1]), 1);
+  const note = i.left < 0 ? `<div class="note bad">🔥 Te pasaste ${money(-i.left)} este mes. A veces pasa: se descuenta de tu acumulado y el próximo mes ajustas.</div>`
+    : `<div class="note good">${i.pct >= 80 ? '🔥 ¡Casi llegas al límite! ' : '👍 '}Te quedan ${money(i.left)} para gastar este mes.</div>`;
+  const carry = i.carry > 0 ? `<div class="note">💚 Traes ${money(i.carry)} sin gastar de meses anteriores. Este mes puedes llegar a ${money(i.avail)}.</div>`
+    : i.carry < 0 ? `<div class="note">📉 Vienes ${money(-i.carry)} por encima de meses anteriores, así que este mes cuentas con ${money(Math.max(0, i.avail))}.</div>` : '';
+  return `<div class="card hb">
+    <h2><span>${h.icon || '🧩'}</span> ${esc(h.name)}</h2>
+    <div class="muted">Presupuesto fijo: <b>${money(h.budget)}</b> al mes</div>
+    <div class="hnum">${money(i.spent)} <small>de ${money(i.avail)}</small></div>
+    <div class="bar ${hobbyBar(i.pct)}"><i style="width:${Math.min(100, i.pct)}%"></i></div>
+    ${note}${carry}
+    <h4>Últimos 6 meses</h4>
+    <div class="wk" style="height:120px">${hist.map(([m,v]) => `<div class="col"><span class="v">${v ? moneyShort(v) : ''}</span><i style="height:${v/mx*100*.7}%;background:${v > h.budget ? 'var(--red)' : 'var(--green)'}"></i><small>${monthName(m,true).slice(0,3)}</small></div>`).join('')}</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">Verde: dentro del presupuesto · Rojo: te pasaste</div>
+    <h4>Compras de ${monthName(cur)}</h4>
+    <div class="list">${buys.length ? buys.map(t => `<button class="item" data-a="edit" data-id="${t.id}"><div class="ico" style="--h:${hue(t)}">${h.icon || '🧩'}</div><div class="mid"><b>${esc(t.note || h.name)}</b><span>${fmtDate(t.date)}</span></div><div class="amt exp">-${money(t.amount)}</div></button>`).join('') : '<div class="muted" style="padding:6px 0">Aún no registras compras este mes.</div>'}</div>
+    <div class="btnrow" style="margin-top:14px"><button class="btn sec" data-a="edithobby" data-id="${h.id}">Editar</button><button class="btn" data-a="hobbybuy" data-id="${h.id}">+ Registrar compra</button></div>
+  </div>`;
+}
+function vHobbies(){
+  return (S.hobbies.length ? S.hobbies.map(hobbyCard).join('') : `<div class="card">${empty('🧩','Crea tu hobby y ponle un presupuesto fijo al mes.<br>Ejemplo: coleccionas figuras y gastas hasta Q300 cada mes.<br>A veces te pasas y a veces no: aquí lo ves claro.')}</div>`)
+    + `<button class="btn ${S.hobbies.length ? 'sec' : ''}" data-a="addhobby">+ ${S.hobbies.length ? 'Agregar otro hobby' : 'Crear mi hobby'}</button>`;
+}
+function hobbiesHome(){
+  if (!S.hobbies.length) return `<div class="card"><h2>🧩 Mis hobbies</h2><p class="hint" style="margin:0 0 12px">Ponle un presupuesto fijo al mes a tu colección o pasatiempo y mira cuánto llevas.</p><button class="btn sec" data-a="addhobby">Crear mi hobby</button></div>`;
+  return `<div class="card"><h2>🧩 Mis hobbies</h2>${S.hobbies.slice(0,3).map(h => { const i = hobbyInfo(h);
+    return `<button class="hbrow" data-a="openhobbies"><div class="top"><span>${i.pct >= 80 ? '🔥 ' : ''}${h.icon || '🧩'} ${esc(h.name)}</span><small>${money(i.spent)} de ${money(i.avail)}</small></div><div class="bar ${hobbyBar(i.pct)}"><i style="width:${Math.min(100, i.pct)}%"></i></div></button>`; }).join('')}
+    <button class="btn sec" style="margin-top:12px" data-a="openhobbies">Ver mis hobbies</button></div>`;
+}
+function hobbyForm(h){
+  const isEdit = !!h.id;
+  openSheet(`
+    <h3>${isEdit ? 'Editar hobby' : 'Nuevo hobby'}</h3>
+    <div class="field"><label>¿Cuál es tu hobby?</label><input id="hName" maxlength="40" placeholder="Ej. Colección de figuras, videojuegos…" value="${esc(h.name||'')}"></div>
+    <div class="field"><label>Ícono</label><select id="hIcon">${HICONS.map(e => `<option ${e===(h.icon||'🧩')?'selected':''}>${e}</option>`).join('')}</select></div>
+    <div class="field"><label>Presupuesto fijo al mes (${esc(S.settings.currency)})</label><input class="amount" id="hBud" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${h.budget||''}"></div>
+    <p class="hint" style="margin:-4px 0 12px">Lo que no gastes un mes se acumula para el siguiente. Si te pasas, se descuenta del acumulado.</p>
+    <div class="btnrow">
+      ${isEdit ? `<button class="btn danger" data-a="delhobby" data-id="${h.id}" style="flex:0 0 auto;width:auto">🗑</button>` : ''}
+      <button class="btn sec" data-a="close">Cancelar</button>
+      <button class="btn" data-a="savehobby" data-id="${h.id||''}">Guardar</button>
+    </div>`);
+}
+function hobbyBuy(id){
+  const h = S.hobbies.find(x => x.id === id); if (!h) return;
+  const t = newTx('expense'); t.cat = 'Hobbies'; t.hobbyId = id; t.note = ''; txForm(t);
+}
+function hobbyAlert(d, k, idx){
+  const h = S.hobbies.find(x => x.id === d.hobbyId); if (!h || d.type !== 'expense') return '';
+  const i = hobbyInfo(h, k), before = idx < 0 ? i.spent - d.amount : i.spent;
+  if (i.spent > i.avail && before <= i.avail) return '🔥 Te pasaste ' + money(i.spent - i.avail) + ' en ' + h.name + '. A veces pasa: ajusta el próximo mes.';
+  if (i.pct >= 80 && before < i.avail * .8) return '🔥 Ya usaste el ' + Math.round(i.pct) + '% de tu presupuesto de ' + h.name;
+  return '🧩 Guardado · te quedan ' + money(Math.max(0, i.left)) + ' en ' + h.name;
+}
 function vPlan(){
+  const chips = `<div class="chips" style="margin-top:0;margin-bottom:14px"><button class="${psub==='pagar'?'on':''}" data-a="psub" data-v="pagar">✅ Por pagar</button><button class="${psub==='hobbies'?'on':''}" data-a="psub" data-v="hobbies">🧩 Hobbies</button></div>`;
+  return chips + (psub === 'hobbies' ? vHobbies() : vPlanList());
+}
+function vPlanList(){
   const st = planStatus(cur);
   const items = st.items, total = items.reduce((a,p) => a + p.amount, 0);
   return `
@@ -736,6 +820,7 @@ function txForm(t){
     ${t.type === 'expense' ? `<div class="field"><label>Pagado con</label><div class="seg small"><button class="${t.pay!=='tarjeta'&&t.pay!=='efectivo'?'on i':''}" data-a="setpay" data-v="cuenta">🏦 Cuenta</button><button class="${t.pay==='efectivo'?'on s':''}" data-a="setpay" data-v="efectivo">💵 Efectivo</button><button class="${t.pay==='tarjeta'?'on c':''}" data-a="setpay" data-v="tarjeta">💳 Tarjeta</button></div></div>` : ''}
     ${t.type === 'income' ? `<div class="field"><label>Lo recibes en</label><div class="seg small"><button class="${t.pay!=='efectivo'?'on i':''}" data-a="setpay" data-v="cuenta">🏦 Cuenta</button><button class="${t.pay==='efectivo'?'on s':''}" data-a="setpay" data-v="efectivo">💵 Efectivo</button></div></div>` : ''}
     ${t.type === 'retiro' ? `<p class="hint" style="margin:-4px 0 12px">Retiro: el dinero sale de tu cuenta y pasa a tu efectivo. No cuenta como gasto.</p>` : ''}
+    ${t.hobbyId && t.type === 'expense' ? `<p class="hint" style="margin:-4px 0 12px">🧩 Compra para: <b>${esc((S.hobbies.find(x => x.id === t.hobbyId)||{}).name||'hobby')}</b></p>` : ''}
     ${t.type === 'cardpay' ? `<p class="hint" style="margin:-4px 0 12px">Pago de la tarjeta: sale de tu cuenta corriente y baja tu deuda.</p>` : ''}
     <div class="field"><label>Monto (${esc(S.settings.currency)})</label><input class="amount" id="fAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${t.amount||''}"></div>
     <div class="field"><label>Categoría</label><select id="fCat">${catOptions(t.type, t.cat)}</select></div>
@@ -795,7 +880,7 @@ const cloudEnabled = () => !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.a
 const FBURL = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const UIDKEY = 'finanzas-cloud-uid';
 const GLOGO = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-const hasData = d => d.tx.length || d.plan.length || d.loans.length || d.settings.goal || d.settings.cardLimit;
+const hasData = d => (d.hobbies || []).length || d.tx.length || d.plan.length || d.loans.length || d.settings.goal || d.settings.cardLimit;
 
 /* ============ Licencia (solo correos autorizados) ============ */
 const LICKEY = 'finanzas-lic';
@@ -878,7 +963,7 @@ function applyRemote(r, updated){
 function mergeData(a, b){
   const by = (x, y) => { const m = new Map(); [...x, ...y].forEach(i => { if (!m.has(i.id)) m.set(i.id, i); }); return [...m.values()]; };
   const st = { ...b.settings }; Object.entries(a.settings).forEach(([k, v]) => { if (v) st[k] = v; });
-  return norm({ settings: st, tx: by(a.tx, b.tx), plan: by(a.plan, b.plan), loans: by(a.loans, b.loans) });
+  return norm({ settings: st, hobbies: by(a.hobbies || [], b.hobbies || []), tx: by(a.tx, b.tx), plan: by(a.plan, b.plan), loans: by(a.loans, b.loans) });
 }
 function schedulePush(){
   if (!CLOUD.user || !CLOUD.synced) return;
@@ -948,6 +1033,10 @@ document.addEventListener('click', e => {
     case 'tab': tab = el.dataset.t; render(); break;
     case 'add': {
       if (tab === 'card' && dsub === 'loans'){ loanForm({}); break; }
+      if (tab === 'plan' && psub === 'hobbies'){
+        if (S.hobbies.length === 1){ hobbyBuy(S.hobbies[0].id); break; }
+        if (!S.hobbies.length){ hobbyForm({}); break; }
+        openSheet(`<h3>¿Para cuál hobby es la compra?</h3><div class="list">${S.hobbies.map(h => `<button class="item" data-a="hobbybuy" data-id="${h.id}"><div class="ico">${h.icon||'🧩'}</div><div class="mid"><b>${esc(h.name)}</b></div></button>`).join('')}</div><div class="btnrow"><button class="btn sec" data-a="close">Cancelar</button></div>`); break; }
       const t = newTx(tab === 'save' ? 'saving' : 'expense'); if (tab === 'card') t.pay = 'tarjeta'; txForm(t); break; }
     case 'setm': cur = el.dataset.m; render(); break;
     case 'qa': { const v = el.dataset.v, t = newTx(v === 'card' || v === 'cash' ? 'expense' : v); if (v === 'card') t.pay = 'tarjeta'; if (v === 'cash') t.pay = 'efectivo'; txForm(t); break; }
@@ -997,21 +1086,36 @@ document.addEventListener('click', e => {
       readForm();
       if (!draft.amount){ toast('Escribe un monto mayor a 0'); document.getElementById('fAmt').focus(); return; }
       if (!draft.date) draft.date = today();
+      if (draft.type !== 'expense') delete draft.hobbyId;
       if (draft.type === 'expense') draft.pay = ['tarjeta','efectivo'].includes(draft.pay) ? draft.pay : 'cuenta';
       else if (draft.type === 'income') draft.pay = draft.pay === 'efectivo' ? 'efectivo' : 'cuenta';
       else delete draft.pay;
       const i = S.tx.findIndex(x => x.id === draft.id);
       if (i >= 0) S.tx[i] = {...S.tx[i], ...draft}; else S.tx.push(draft);
-      const wasSaving = draft.type === 'saving', k = mkey(draft.date), before = S.settings.goal && totals(k).saving;
+      const wasSaving = draft.type === 'saving', k = mkey(draft.date), before = S.settings.goal && totals(k).saving, hmsg = hobbyAlert(draft, k, i);
       save(); closeModal(); if (mkey(draft.date) !== cur){ cur = mkey(draft.date); } render();
       if (wasSaving){
         if (S.settings.goal && totals(k).saving >= S.settings.goal && before < S.settings.goal){ confetti(); toast('🏆 ¡META MENSUAL CUMPLIDA! ¡Felicidades!'); }
         else toast(CELEB[Math.floor(Math.random()*CELEB.length)]);
-      } else if (draft.type === 'expense' && draft.pay === 'tarjeta' && cardInfo().limit && cardInfo().pct >= 80) toast('🚨 Ya usas el '+Math.round(cardInfo().pct)+'% de tu tarjeta');
+      } else if (hmsg) toast(hmsg);
+      else if (draft.type === 'expense' && draft.pay === 'tarjeta' && cardInfo().limit && cardInfo().pct >= 80) toast('🚨 Ya usas el '+Math.round(cardInfo().pct)+'% de tu tarjeta');
       else toast('Guardado ✓');
       break;
     }
     case 'deltx': S.tx = S.tx.filter(x => x.id !== draft.id); save(); closeModal(); render(); toast('Movimiento eliminado'); break;
+    case 'psub': psub = el.dataset.v; render(); break;
+    case 'openhobbies': tab = 'plan'; psub = 'hobbies'; render(); break;
+    case 'addhobby': hobbyForm({}); break;
+    case 'edithobby': { const h = S.hobbies.find(x => x.id === id); if (h) hobbyForm(h); break; }
+    case 'hobbybuy': hobbyBuy(id); break;
+    case 'savehobby': {
+      const name = document.getElementById('hName').value.trim(), icon = document.getElementById('hIcon').value, budget = num(document.getElementById('hBud').value);
+      if (!name){ toast('Escribe el nombre de tu hobby'); return; }
+      if (!(budget > 0)){ toast('Escribe un presupuesto mayor a 0'); return; }
+      if (id){ const h = S.hobbies.find(x => x.id === id); Object.assign(h, { name, icon, budget }); }
+      else S.hobbies.push({ id: uid(), name, icon, budget, start: cur });
+      save(); closeModal(); tab = 'plan'; psub = 'hobbies'; render(); toast('🧩 Hobby guardado'); break; }
+    case 'delhobby': S.hobbies = S.hobbies.filter(x => x.id !== id); S.tx.forEach(t => { if (t.hobbyId === id) delete t.hobbyId; }); save(); closeModal(); render(); toast('Hobby eliminado (tus compras se conservan como gastos)'); break;
     case 'addplan': planForm({}); break;
     case 'editplan': { const p = S.plan.find(x => x.id === id); if (p) planForm(p); break; }
     case 'saveplan': {
