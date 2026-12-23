@@ -67,14 +67,16 @@ h3.sec{font-size:17px;font-weight:800;margin:24px 2px 0}
 .acct{text-align:left}
 .acct .ah{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:17px}
 .cnt{background:var(--card2);color:var(--muted);border-radius:8px;padding:2px 9px;font-size:13px;font-weight:700}
-.acols{display:flex;align-items:center;gap:16px}
+.acols{display:flex;align-items:center;gap:10px}
+.acols .muted{font-size:12.5px;white-space:nowrap}
+.acols>div:not(.vl){min-width:0}
 .acols>div:not(.vl){flex:1}
 .acols .vl{width:1px;align-self:stretch;background:var(--line)}
-.acols b{font-size:21px;font-weight:800;letter-spacing:-.4px}
-.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
-.qa button{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px;padding:14px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;font-weight:700;text-align:center}
+.acols b{font-size:clamp(13px,4.3vw,21px);white-space:nowrap;font-weight:800;letter-spacing:-.4px}
+.qa{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.qa button{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px;padding:12px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11.5px;font-weight:700;text-align:center}
 .qa button:active{transform:scale(.96)}
-.qa .qi{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px}
+.qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:20px}
 .qi.g{background:var(--greenbg)}.qi.r{background:var(--redbg)}.qi.y{background:var(--goldbg)}.qi.b{background:var(--bluebg)}
 .wk{display:flex;align-items:flex-end;gap:8px;height:150px;margin-top:4px}
 .wk .col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
@@ -154,6 +156,8 @@ nav.tabs button.center:active{transform:scale(.94)}
 .seg button.on.e{background:var(--red);color:#fff}
 .seg button.on.s{background:var(--gold);color:#fff}
 .seg button.on.c{background:var(--blue);color:#fff}
+.seg button.on.r{background:var(--gold);color:#fff}
+#seg button{font-size:12px;padding:10px 2px}
 .seg.small{margin:0}.seg.small button{padding:9px 4px}
 .chips{display:flex;gap:8px;margin-top:14px}
 .chips button{flex:1;padding:11px 4px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:700;color:var(--muted);text-align:center}
@@ -176,6 +180,7 @@ nav.tabs button.center:active{transform:scale(.94)}
 .cardviz .between{font-size:13px;margin-top:8px;opacity:.92}
 .tag{display:inline-block;font-size:11px;background:var(--bluebg);color:var(--blue);border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700}
 .tag.g{background:var(--greenbg);color:var(--green)}
+.tag.y{background:rgba(245,158,11,.16);color:var(--gold)}
 .loan .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .loan .nums div{background:var(--card2);border-radius:14px;padding:10px 12px}
 .loan .nums span{display:block;font-size:12px;color:var(--muted)}
@@ -235,7 +240,8 @@ const CATS = {
   expense: [['🍔','Comida'],['🚌','Transporte'],['🏠','Casa / Renta'],['💡','Servicios'],['💊','Salud'],['📚','Educación'],['🎉','Ocio'],['🛍️','Ropa / Compras'],['🤝','Préstamo'],['💳','Deudas'],['📦','Otros']],
   income:  [['💼','Salario'],['🏪','Negocio'],['✨','Extra'],['🎁','Regalo'],['💰','Otros']],
   saving:  [['🐷','Ahorro'],['🎯','Meta especial'],['🛟','Emergencias']],
-  cardpay: [['💳','Pago de tarjeta']]
+  cardpay: [['💳','Pago de tarjeta']],
+  retiro:  [['🏧','Retiro a efectivo']]
 };
 const ALLCATS = {}; Object.values(CATS).flat().forEach(([e,n]) => ALLCATS[n] = e);
 const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -274,8 +280,9 @@ function totals(k){
   const ex = m.filter(t => t.type === 'expense');
   const expense = ex.reduce((a,t) => a + t.amount, 0);
   const card = ex.filter(t => t.pay === 'tarjeta').reduce((a,t) => a + t.amount, 0);
-  const account = expense - card;
-  return { income, expense, saving, cardPay, card, account, balance: income - account - saving - cardPay };
+  const cash = ex.filter(t => t.pay === 'efectivo').reduce((a,t) => a + t.amount, 0);
+  const account = expense - card - cash;
+  return { income, expense, saving, cardPay, card, cash, account, balance: income - account - cash - saving - cardPay };
 }
 function cardInfo(){
   const limit = S.settings.cardLimit || 0;
@@ -381,11 +388,22 @@ function renderPills(){
   const on = box.querySelector('.on'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
 }
 function allBalance(upTo){
-  return S.tx.filter(t => mkey(t.date) <= upTo).reduce((a, t) =>
-    a + (t.type === 'income' ? t.amount : t.type === 'expense' ? (t.pay === 'tarjeta' ? 0 : -t.amount) : -t.amount), 0);
+  return S.tx.filter(t => mkey(t.date) <= upTo).reduce((a, t) => {
+    if (t.type === 'income') return a + (t.pay === 'efectivo' ? 0 : t.amount);
+    if (t.type === 'expense') return a + (t.pay === 'tarjeta' || t.pay === 'efectivo' ? 0 : -t.amount);
+    return a - t.amount; // ahorro, pago de tarjeta y retiro salen de la cuenta
+  }, 0);
+}
+function cashBalance(upTo){
+  return S.tx.filter(t => mkey(t.date) <= upTo).reduce((a, t) => {
+    if (t.type === 'income') return a + (t.pay === 'efectivo' ? t.amount : 0);
+    if (t.type === 'expense') return a - (t.pay === 'efectivo' ? t.amount : 0);
+    if (t.type === 'retiro') return a + t.amount;
+    return a;
+  }, 0);
 }
 function hue(t){
-  if (t.type === 'income') return 150; if (t.type === 'saving') return 42; if (t.type === 'cardpay') return 220;
+  if (t.type === 'income') return 150; if (t.type === 'saving') return 42; if (t.type === 'cardpay') return 220; if (t.type === 'retiro') return 190;
   let h = 0; for (const c of t.cat) h = (h * 31 + c.charCodeAt(0)) % 360; return h;
 }
 function weekChart(){
@@ -400,9 +418,9 @@ function weekChart(){
 }
 
 function itemRow(t){
-  const sign = t.type === 'income' ? '+' : '-';
-  const cls = t.type === 'income' ? 'inc' : t.type === 'saving' ? 'sav' : 'exp';
-  const tag = t.type === 'expense' ? (t.pay === 'tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : '<span class="tag g">🏦 Cuenta</span>') : '';
+  const sign = t.type === 'income' ? '+' : t.type === 'retiro' ? '→' : '-';
+  const cls = t.type === 'income' ? 'inc' : t.type === 'saving' ? 'sav' : t.type === 'retiro' ? 'muted' : 'exp';
+  const tag = (t.type === 'expense' || t.type === 'income') ? (t.pay === 'tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : t.pay === 'efectivo' ? '<span class="tag y">💵 Efectivo</span>' : t.type === 'expense' ? '<span class="tag g">🏦 Cuenta</span>' : '') : t.type === 'retiro' ? '<span class="tag y">🏧 Cuenta → efectivo</span>' : '';
   return `<button class="item" data-a="edit" data-id="${t.id}">
     <div class="ico" style="--h:${hue(t)}">${ALLCATS[t.cat] || '💰'}</div>
     <div class="mid"><b>${esc(t.note || t.cat)}</b><span>${esc(t.cat)} · ${fmtDate(t.date)}${t.planId ? ' · plan' : ''}${tag}</span></div>
@@ -416,7 +434,7 @@ function vHome(){
   const plan = planStatus(cur);
   const p = goal ? Math.min(100, t.saving / goal * 100) : 0;
   const debt = cardInfo().debt + S.loans.reduce((a,l) => a + loanInfo(l).balance, 0);
-  const bal = allBalance(cur);
+  const acc = allBalance(cur), cashB = cashBalance(cur), bal = acc + cashB;
   return `
   <div class="card hero">
     <div class="hrow"><div class="hico">👛</div><div><div class="lbl">Tu dinero disponible</div><div class="big">${money(bal)}</div></div></div>
@@ -428,8 +446,9 @@ function vHome(){
     <div class="card stat"><div class="srow"><div class="si r">↑</div>Gastos</div><b class="exp">${money(t.expense)}</b>${t.card ? `<div class="muted s">💳 ${money(t.card)} con tarjeta</div>` : ''}</div>
   </div>
   <button class="card acct" data-a="tab" data-t="card">
-    <div class="ah"><b>Mis cuentas</b><span class="cnt">2</span></div>
-    <div class="acols"><div><div class="muted">🏦 Disponible</div><b class="${bal < 0 ? 'exp' : 'inc'}">${money(bal)}</b></div><div class="vl"></div>
+    <div class="ah"><b>Mis cuentas</b><span class="cnt">3</span></div>
+    <div class="acols"><div><div class="muted">🏦 Cuenta</div><b class="${acc < 0 ? 'exp' : 'inc'}">${money(acc)}</b></div><div class="vl"></div>
+    <div><div class="muted">💵 Efectivo</div><b class="${cashB < 0 ? 'exp' : 'inc'}">${money(cashB)}</b></div><div class="vl"></div>
     <div><div class="muted">💳 Deuda</div><b class="exp">${money(-debt)}</b></div></div>
   </button>
   <h3 class="sec">⚡ Acciones rápidas</h3>
@@ -438,6 +457,7 @@ function vHome(){
     <button data-a="qa" data-v="expense"><span class="qi r">⬇️</span>Gasto</button>
     <button data-a="qa" data-v="saving"><span class="qi y">🐷</span>Ahorro</button>
     <button data-a="qa" data-v="card"><span class="qi b">💳</span>Tarjeta</button>
+    <button data-a="qa" data-v="cash"><span class="qi y">💵</span>Efectivo</button>
   </div>
   <div class="card">
     <h2>🐷 Meta de ahorro <span class="sub">${goal ? Math.round(p)+'%' : 'sin definir'}</span></h2>
@@ -466,7 +486,8 @@ function empty(e, txt){ return `<div class="empty"><span class="e">${e}</span>${
 let mf = 'all';
 function vMoves(){
   let list = inMonth(cur).sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  if (mf === 'cuenta') list = list.filter(t => t.type !== 'expense' || t.pay !== 'tarjeta');
+  if (mf === 'cuenta') list = list.filter(t => !(t.type === 'expense' && (t.pay === 'tarjeta' || t.pay === 'efectivo')) && !(t.type === 'income' && t.pay === 'efectivo'));
+  if (mf === 'efectivo') list = list.filter(t => ((t.type === 'expense' || t.type === 'income') && t.pay === 'efectivo') || t.type === 'retiro');
   if (mf === 'tarjeta') list = list.filter(t => (t.type === 'expense' && t.pay === 'tarjeta') || t.type === 'cardpay');
   const t = totals(cur);
   return `
@@ -474,9 +495,10 @@ function vMoves(){
     <div class="between"><div><div class="muted">Ingresos</div><b class="inc">${money(t.income)}</b></div>
     <div><div class="muted">🏦 Cuenta</div><b class="exp">${money(t.account)}</b></div>
     <div><div class="muted">💳 Tarjeta</div><b class="exp">${money(t.card)}</b></div>
+    <div><div class="muted">💵 Efectivo</div><b class="exp">${money(t.cash)}</b></div>
     <div><div class="muted">Ahorro</div><b class="sav">${money(t.saving)}</b></div></div>
   </div>
-  <div class="chips">${[['all','Todos'],['cuenta','🏦 Cuenta'],['tarjeta','💳 Tarjeta']].map(([v,l]) => `<button class="${mf===v?'on':''}" data-a="mf" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="chips">${[['all','Todos'],['cuenta','🏦 Cuenta'],['efectivo','💵 Efectivo'],['tarjeta','💳 Tarjeta']].map(([v,l]) => `<button class="${mf===v?'on':''}" data-a="mf" data-v="${v}">${l}</button>`).join('')}</div>
   <div class="card"><h2>Movimientos de ${monthName(cur)}</h2>
     ${list.length ? `<div class="list">${list.map(itemRow).join('')}</div>` : empty('📭','No hay movimientos en este mes.')}
   </div>`;
@@ -572,7 +594,7 @@ function vPlan(){
       const done = st.paidIds.has(p.id);
       return `<div class="item ${done?'done':''}">
         <button class="chk ${done?'on':''}" data-a="toggle" data-id="${p.id}" aria-label="Marcar pagado">✓</button>
-        <button class="mid" data-a="editplan" data-id="${p.id}" style="text-align:left"><b>${ALLCATS[p.cat]||'📦'} ${esc(p.name)}</b><span>${esc(p.cat)}${p.pay==='tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : ''}</span></button>
+        <button class="mid" data-a="editplan" data-id="${p.id}" style="text-align:left"><b>${ALLCATS[p.cat]||'📦'} ${esc(p.name)}</b><span>${esc(p.cat)}${p.pay==='tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : p.pay==='efectivo' ? '<span class="tag y">💵 Efectivo</span>' : ''}</span></button>
         <div class="amt">${money(p.amount)}</div>
       </div>`;
     }).join('') : empty('📝','Tu lista está vacía.<br>Agrega tus gastos del mes: renta, luz, agua, internet, comida…')}
@@ -699,8 +721,11 @@ function txForm(t){
       <button class="e ${t.type==='expense'?'on':''}" data-a="settype" data-v="expense">⬇ Gasto</button>
       <button class="s ${t.type==='saving'?'on':''}" data-a="settype" data-v="saving">🐷 Ahorro</button>
       <button class="c ${t.type==='cardpay'?'on':''}" data-a="settype" data-v="cardpay">💳 Pago</button>
+      <button class="r ${t.type==='retiro'?'on':''}" data-a="settype" data-v="retiro">🏧 Retiro</button>
     </div>
-    ${t.type === 'expense' ? `<div class="field"><label>Pagado con</label><div class="seg small"><button class="${t.pay!=='tarjeta'?'on i':''}" data-a="setpay" data-v="cuenta">🏦 Cuenta corriente</button><button class="${t.pay==='tarjeta'?'on c':''}" data-a="setpay" data-v="tarjeta">💳 Tarjeta</button></div></div>` : ''}
+    ${t.type === 'expense' ? `<div class="field"><label>Pagado con</label><div class="seg small"><button class="${t.pay!=='tarjeta'&&t.pay!=='efectivo'?'on i':''}" data-a="setpay" data-v="cuenta">🏦 Cuenta</button><button class="${t.pay==='efectivo'?'on s':''}" data-a="setpay" data-v="efectivo">💵 Efectivo</button><button class="${t.pay==='tarjeta'?'on c':''}" data-a="setpay" data-v="tarjeta">💳 Tarjeta</button></div></div>` : ''}
+    ${t.type === 'income' ? `<div class="field"><label>Lo recibes en</label><div class="seg small"><button class="${t.pay!=='efectivo'?'on i':''}" data-a="setpay" data-v="cuenta">🏦 Cuenta</button><button class="${t.pay==='efectivo'?'on s':''}" data-a="setpay" data-v="efectivo">💵 Efectivo</button></div></div>` : ''}
+    ${t.type === 'retiro' ? `<p class="hint" style="margin:-4px 0 12px">Retiro: el dinero sale de tu cuenta y pasa a tu efectivo. No cuenta como gasto.</p>` : ''}
     ${t.type === 'cardpay' ? `<p class="hint" style="margin:-4px 0 12px">Pago de la tarjeta: sale de tu cuenta corriente y baja tu deuda.</p>` : ''}
     <div class="field"><label>Monto (${esc(S.settings.currency)})</label><input class="amount" id="fAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${t.amount||''}"></div>
     <div class="field"><label>Categoría</label><select id="fCat">${catOptions(t.type, t.cat)}</select></div>
@@ -724,7 +749,7 @@ function planForm(p){
     <div class="field"><label>¿Qué debes pagar?</label><input id="pName" maxlength="40" placeholder="Ej. Renta, luz, internet…" value="${esc(p.name||'')}"></div>
     <div class="field"><label>Monto (${esc(S.settings.currency)})</label><input class="amount" id="pAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${p.amount||''}"></div>
     <div class="field"><label>Categoría</label><select id="pCat">${catOptions('expense', p.cat || 'Casa / Renta')}</select></div>
-    <div class="field"><label>Se paga con</label><select id="pPay"><option value="cuenta" ${p.pay!=='tarjeta'?'selected':''}>🏦 Cuenta corriente</option><option value="tarjeta" ${p.pay==='tarjeta'?'selected':''}>💳 Tarjeta de crédito</option></select></div>
+    <div class="field"><label>Se paga con</label><select id="pPay"><option value="cuenta" ${p.pay!=='tarjeta'&&p.pay!=='efectivo'?'selected':''}>🏦 Cuenta corriente</option><option value="efectivo" ${p.pay==='efectivo'?'selected':''}>💵 Efectivo</option><option value="tarjeta" ${p.pay==='tarjeta'?'selected':''}>💳 Tarjeta de crédito</option></select></div>
     <div class="btnrow">
       ${isEdit ? `<button class="btn danger" data-a="delplan" data-id="${p.id}" style="flex:0 0 auto;width:auto">🗑</button>` : ''}
       <button class="btn sec" data-a="close">Cancelar</button>
@@ -913,7 +938,7 @@ document.addEventListener('click', e => {
       if (tab === 'card' && dsub === 'loans'){ loanForm({}); break; }
       const t = newTx(tab === 'save' ? 'saving' : 'expense'); if (tab === 'card') t.pay = 'tarjeta'; txForm(t); break; }
     case 'setm': cur = el.dataset.m; render(); break;
-    case 'qa': { const v = el.dataset.v, t = newTx(v === 'card' ? 'expense' : v); if (v === 'card') t.pay = 'tarjeta'; txForm(t); break; }
+    case 'qa': { const v = el.dataset.v, t = newTx(v === 'card' || v === 'cash' ? 'expense' : v); if (v === 'card') t.pay = 'tarjeta'; if (v === 'cash') t.pay = 'efectivo'; txForm(t); break; }
     case 'dsub': dsub = el.dataset.v; render(); break;
     case 'tabloans': tab = 'card'; dsub = 'loans'; render(); break;
     case 'addloan': loanForm({}); break;
@@ -953,13 +978,16 @@ document.addEventListener('click', e => {
     case 'edit': { const t = S.tx.find(x => x.id === id); if (t) txForm({...t}); break; }
     case 'settype': {
       readForm(); draft.type = el.dataset.v; if (!CATS[draft.type].some(c => c[1] === draft.cat)) draft.cat = CATS[draft.type][0][1];
+      if (draft.type === 'income' && draft.pay === 'tarjeta') draft.pay = 'cuenta';
       txForm(draft); break;
     }
     case 'savetx': {
       readForm();
       if (!draft.amount){ toast('Escribe un monto mayor a 0'); document.getElementById('fAmt').focus(); return; }
       if (!draft.date) draft.date = today();
-      if (draft.type !== 'expense') delete draft.pay; else draft.pay = draft.pay === 'tarjeta' ? 'tarjeta' : 'cuenta';
+      if (draft.type === 'expense') draft.pay = ['tarjeta','efectivo'].includes(draft.pay) ? draft.pay : 'cuenta';
+      else if (draft.type === 'income') draft.pay = draft.pay === 'efectivo' ? 'efectivo' : 'cuenta';
+      else delete draft.pay;
       const i = S.tx.findIndex(x => x.id === draft.id);
       if (i >= 0) S.tx[i] = {...S.tx[i], ...draft}; else S.tx.push(draft);
       const wasSaving = draft.type === 'saving', k = mkey(draft.date), before = S.settings.goal && totals(k).saving;
@@ -989,7 +1017,7 @@ document.addEventListener('click', e => {
       const ex = S.tx.find(t => t.planId === id && mkey(t.date) === cur);
       if (ex) S.tx = S.tx.filter(t => t !== ex);
       else { let d = today(); if (mkey(d) !== cur) d = cur + '-01';
-        S.tx.push({ id: uid(), type:'expense', amount: p.amount, cat: p.cat, note: p.name, date: d, planId: id, pay: p.pay === 'tarjeta' ? 'tarjeta' : 'cuenta' }); }
+        S.tx.push({ id: uid(), type:'expense', amount: p.amount, cat: p.cat, note: p.name, date: d, planId: id, pay: ['tarjeta','efectivo'].includes(p.pay) ? p.pay : 'cuenta' }); }
       save(); render();
       if (!ex && planStatus(cur).pending === 0 && S.plan.length > 1){ confetti(); toast('✅ ¡Pagaste todo tu plan del mes!'); }
       break;
