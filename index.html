@@ -180,6 +180,8 @@ nav.tabs button.center:active{transform:scale(.94)}
 .cardviz .between{font-size:13px;margin-top:8px;opacity:.92}
 .tag{display:inline-block;font-size:11px;background:var(--bluebg);color:var(--blue);border-radius:6px;padding:1px 6px;margin-left:4px;font-weight:700}
 .tag.g{background:var(--greenbg);color:var(--green)}
+.rep{display:flex;gap:10px;align-items:center;font-weight:600;margin:4px 0 14px}
+.rep input{width:22px;height:22px;flex:none;accent-color:var(--green)}
 .tag.y{background:rgba(245,158,11,.16);color:var(--gold)}
 .loan .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .loan .nums div{background:var(--card2);border-radius:14px;padding:10px 12px}
@@ -575,32 +577,40 @@ function vCard(){
   </div>`;
 }
 
+function planFor(k){
+  return S.plan.filter(p => {
+    if (!p.month) return !p.end || k <= p.end;            // gastos antiguos: se repiten siempre
+    if (p.repeat === false) return k === p.month;          // solo ese mes
+    return k >= p.month && (!p.end || k <= p.end);         // fijo: desde su mes en adelante
+  });
+}
 function planStatus(k){
   const paidIds = new Set(inMonth(k).filter(t => t.planId).map(t => t.planId));
+  const items = planFor(k);
   let paid = 0, pending = 0;
-  S.plan.forEach(p => { if (paidIds.has(p.id)) paid++; else pending += p.amount; });
-  return { total: S.plan.length, paid, pending, paidIds };
+  items.forEach(p => { if (paidIds.has(p.id)) paid++; else pending += p.amount; });
+  return { total: items.length, paid, pending, paidIds, items };
 }
 function vPlan(){
   const st = planStatus(cur);
-  const total = S.plan.reduce((a,p) => a + p.amount, 0);
+  const items = st.items, total = items.reduce((a,p) => a + p.amount, 0);
   return `
   <div class="card">
     <h2>Gastos que debo pagar <span class="sub">${st.paid}/${st.total} pagados</span></h2>
     <div class="muted" style="margin-bottom:8px">Total del plan: <b>${money(total)}</b> · Pendiente: <b class="exp">${money(st.pending)}</b></div>
     ${st.total ? `<div class="bar"><i style="width:${st.paid/st.total*100}%"></i></div>` : ''}
     <div class="list" style="margin-top:8px">
-    ${S.plan.length ? S.plan.map(p => {
+    ${items.length ? items.map(p => {
       const done = st.paidIds.has(p.id);
       return `<div class="item ${done?'done':''}">
         <button class="chk ${done?'on':''}" data-a="toggle" data-id="${p.id}" aria-label="Marcar pagado">✓</button>
-        <button class="mid" data-a="editplan" data-id="${p.id}" style="text-align:left"><b>${ALLCATS[p.cat]||'📦'} ${esc(p.name)}</b><span>${esc(p.cat)}${p.pay==='tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : p.pay==='efectivo' ? '<span class="tag y">💵 Efectivo</span>' : ''}</span></button>
+        <button class="mid" data-a="editplan" data-id="${p.id}" style="text-align:left"><b>${ALLCATS[p.cat]||'📦'} ${esc(p.name)}</b><span>${esc(p.cat)}${p.pay==='tarjeta' ? '<span class="tag">💳 Tarjeta</span>' : p.pay==='efectivo' ? '<span class="tag y">💵 Efectivo</span>' : ''}${p.repeat!==false ? '<span class="tag g">🔁 Fijo</span>' : '<span class="tag">Solo este mes</span>'}</span></button>
         <div class="amt">${money(p.amount)}</div>
       </div>`;
     }).join('') : empty('📝','Tu lista está vacía.<br>Agrega tus gastos del mes: renta, luz, agua, internet, comida…')}
     </div>
     <button class="btn" style="margin-top:14px" data-a="addplan">+ Agregar gasto al plan</button>
-    <p class="hint">Al marcar ✓ se registra automáticamente como gasto del mes. Si lo desmarcas, se elimina. La lista se reinicia cada mes.</p>
+    <p class="hint">Al marcar ✓ se registra automáticamente como gasto del mes. Si lo desmarcas, se elimina. Los gastos 🔁 fijos se repiten solos cada mes.</p>
   </div>`;
 }
 
@@ -750,6 +760,8 @@ function planForm(p){
     <div class="field"><label>Monto (${esc(S.settings.currency)})</label><input class="amount" id="pAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00" value="${p.amount||''}"></div>
     <div class="field"><label>Categoría</label><select id="pCat">${catOptions('expense', p.cat || 'Casa / Renta')}</select></div>
     <div class="field"><label>Se paga con</label><select id="pPay"><option value="cuenta" ${p.pay!=='tarjeta'&&p.pay!=='efectivo'?'selected':''}>🏦 Cuenta corriente</option><option value="efectivo" ${p.pay==='efectivo'?'selected':''}>💵 Efectivo</option><option value="tarjeta" ${p.pay==='tarjeta'?'selected':''}>💳 Tarjeta de crédito</option></select></div>
+ <label class="rep"><input type="checkbox" id="pRep" ${p.repeat!==false?'checked':''}> 🔁 Repetir cada mes (gasto fijo)</label>
+    <p class="hint" style="margin:-8px 0 12px">Si lo dejas marcado, aparece todos los meses en tu lista. Al eliminarlo, se quita desde este mes en adelante y tu historial se conserva.</p>
     <div class="btnrow">
       ${isEdit ? `<button class="btn danger" data-a="delplan" data-id="${p.id}" style="flex:0 0 auto;width:auto">🗑</button>` : ''}
       <button class="btn sec" data-a="close">Cancelar</button>
@@ -1006,12 +1018,18 @@ document.addEventListener('click', e => {
       const name = document.getElementById('pName').value.trim(), amount = num(document.getElementById('pAmt').value), cat = document.getElementById('pCat').value, pay = document.getElementById('pPay').value;
       if (!name){ toast('Escribe el nombre del gasto'); return; }
       if (!amount){ toast('Escribe un monto mayor a 0'); return; }
-      if (id){ const p = S.plan.find(x => x.id === id); Object.assign(p, {name, amount, cat, pay});
-        S.tx.forEach(t => { if (t.planId === id){ t.cat = cat; t.note = name; t.pay = pay; } }); }
-      else S.plan.push({ id: uid(), name, amount, cat, pay });
+      const repeat = document.getElementById('pRep').checked;
+      if (id){ const p = S.plan.find(x => x.id === id); Object.assign(p, {name, amount, cat, pay, repeat}); if (!p.month && !repeat) p.month = cur;
+        S.tx.forEach(t => { if (t.planId === id && mkey(t.date) >= cur){ t.cat = cat; t.note = name; t.pay = pay; } }); }
+      else S.plan.push({ id: uid(), name, amount, cat, pay, repeat, month: cur });
       save(); closeModal(); render(); break;
     }
-    case 'delplan': S.plan = S.plan.filter(x => x.id !== id); S.tx = S.tx.filter(t => t.planId !== id); save(); closeModal(); render(); toast('Eliminado del plan'); break;
+    case 'delplan': {
+      const p = S.plan.find(x => x.id === id); if (!p) break;
+      const hadBefore = p.repeat !== false && (p.month ? p.month < cur : S.tx.some(t => t.planId === id && mkey(t.date) < cur));
+      if (hadBefore){ p.end = shiftMonth(cur, -1); S.tx = S.tx.filter(t => !(t.planId === id && mkey(t.date) >= cur)); toast('Quitado desde este mes · tu historial se conserva'); }
+      else { S.plan = S.plan.filter(x => x.id !== id); S.tx = S.tx.filter(t => t.planId !== id); toast('Eliminado del plan'); }
+      save(); closeModal(); render(); break; }
     case 'toggle': {
       const p = S.plan.find(x => x.id === id); if (!p) break;
       const ex = S.tx.find(t => t.planId === id && mkey(t.date) === cur);
@@ -1019,7 +1037,7 @@ document.addEventListener('click', e => {
       else { let d = today(); if (mkey(d) !== cur) d = cur + '-01';
         S.tx.push({ id: uid(), type:'expense', amount: p.amount, cat: p.cat, note: p.name, date: d, planId: id, pay: ['tarjeta','efectivo'].includes(p.pay) ? p.pay : 'cuenta' }); }
       save(); render();
-      if (!ex && planStatus(cur).pending === 0 && S.plan.length > 1){ confetti(); toast('✅ ¡Pagaste todo tu plan del mes!'); }
+      if (!ex && planStatus(cur).pending === 0 && planFor(cur).length > 1){ confetti(); toast('✅ ¡Pagaste todo tu plan del mes!'); }
       break;
     }
     case 'savegoal': {
